@@ -1,37 +1,38 @@
 # Status do projeto
 
 ???+ abstract "Fase 1: Preparação do ambiente"
-    - [ ] Criar repositório gitlab
-    - [ ] Instalar ferramentas do projeto
-    
+    - [x] Configurar o workspace do Databricks (pasta `ML Trabalho`)
+    - [x] Criar o catálogo `mltrabalho` e o volume `raw.databaseraw`
+    - [x] Carregar `GUIDE_Train.csv` e `GUIDE_Test.csv` no volume
 
 ???+ abstract "Fase 2: Entendimento de negócio"
-    - [ ] Elaborar projeto inicial
-    - [ ] Produzir relatório mineração dos dados
+    - [x] Definir o objetivo: classificar alertas protegendo os `TruePositive`
+    - [x] Definir as métricas (F1 macro e recall de `TruePositive`)
 
-???+ abstract "Fase 3: Entendimento dos dados"    
-    - [ ] Gerar conjunto de dados
-    - [ ] Produzir relatório qualidade dos dados
-    - [ ] Realizar descrição dos dados
-    - [ ] Realizar análise exploratória
-    - [ ] Produzir relatório do entendimento dos dados
+???+ abstract "Fase 3: Entendimento dos dados"
+    - [x] Gerar o dicionário de dados (`00-dicionario-dados-ajustado`)
+    - [x] Verificar a hierarquia e a consistência do rótulo
+    - [x] Investigar nulos e placeholders
+    - [x] Realizar a análise exploratória completa (`01-analise-exploratoria-ajustado`)
+    - [ ] Preencher os campos **Conclusão:** do `Tema05_GUIDE_Triagem`
 
 ???+ abstract "Fase 4: Preparação dos dados"
-    - [ ] Gerar script de limpeza dos dados
-    - [ ] Gerar conjunto de dados processado
-    - [ ] Produzir relatório preparação dos dados
+    - [x] Definir as regras de limpeza
+    - [x] Agregar evidências por alerta
+    - [x] Aplicar a mesma preparação no teste e conferir a separação dos incidentes
+    - [ ] Adaptar o `2-ajustes-dados-ajustado` à base GUIDE (em andamento)
 
 ???+ abstract "Fase 5: Modelagem"
-    - [ ] Gerar desenho do experimento da modelagem
-    - [ ] Gerar script da modelagem
-    - [ ] Produzir relatório com os resultados
+    - [x] Desenhar o experimento (`GroupKFold` por incidente)
+    - [x] Treinar e comparar cinco modelos
+    - [ ] Repetir a comparação com 100% dos incidentes (hoje 30%)
 
 ???+ abstract "Fase 6: Avaliação"
-    - [ ] Produzir relatório da avaliação dos resultados
-    - [ ] Produzir relatório das próximas etapas
+    - [x] Avaliar o melhor modelo no teste oficial
+    - [x] Produzir a matriz de confusão e a importância das variáveis
+    - [ ] Escrever a conclusão sobre o erro TP → FP
 
 ???+ abstract "Fase 7: Implementação"
-    - [ ] Gerar desenho da implementação
-    - [ ] Desenvolver script da implementação
-    - [ ] Produzir relatório de monitoramento e manutenção dos modelos
-    - [ ] Produzir relatório final contendo todas as fases anteriores
+    - [ ] Parte não supervisionada (FP-Growth e K-Prototypes)
+    - [ ] Salvar o modelo e as previsões
+    - [x] Produzir esta documentação

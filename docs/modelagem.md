@@ -1,105 +1,115 @@
 # Modelagem dos dados
 
-Esta página descreve **o desenho do experimento de modelagem**: qual problema o modelo
-resolve, sobre que unidade de análise ele opera, quais variáveis entram, qual técnica foi
-escolhida e como o resultado é avaliado.
-
-!!! tip "Como preencher esta página"
-    Nem todo objetivo exige modelo — objetivos descritivos são resolvidos na
-    [análise exploratória](analise-exploratoria.md). Declare logo no início **quais**
-    objetivos exigem modelagem e por quê.
-
-    Regras práticas:
-
-    - a **unidade de análise** vem da pergunta de negócio, não do formato da tabela; se a
-      pergunta é sobre o cliente, um registro por transação faria os clientes recorrentes
-      dominarem o resultado;
-    - amarre cada variável ao **critério de aceite** que a pediu, e marque as que você
-      acrescentou por conta própria;
-    - justifique a **técnica** pelo tipo de dado (categórico, contínuo, misto, textual,
-      temporal) — não pela familiaridade com a biblioteca;
-    - toda métrica de avaliação vem com a **direção de leitura** (maior é melhor / menor é
-      melhor) e com a ressalva de quando ela engana;
-    - liste as **saídas** com caminho: modelo serializado, tabelas de resultado e figuras.
+Esta página descreve o desenho do experimento de modelagem executado na seção 4 do
+`Tema05_GUIDE_Triagem`. Os notebooks `04-1` a `04-4` do template **não** foram usados.
 
 ## Problema
 
-<span style="color:red">**Enuncie o problema em uma frase, no vocabulário do negócio, e
-indique a que objetivo dos [critérios de sucesso](criterios-sucesso.md) ele corresponde.**</span>
-
-<span style="color:red">**Aponte o notebook e o módulo onde a modelagem está
-implementada.**</span>
+Classificar cada **alerta** como `TruePositive`, `BenignPositive` ou `FalsePositive`,
+protegendo principalmente os `TruePositive`. Isso corresponde aos objetivos 2 e 3 dos
+[critérios de sucesso](criterios-sucesso.md).
 
 ## Unidade de análise
 
-Um registro por **&lt;unidade de análise&gt;** (`arquivo_de_entrada`).
+Um registro por **alerta** (`alertas_train`: 1.248.789 alertas; `alertas_test`: 637.320).
 
-<span style="color:red">**Justifique a escolha: por que esta unidade e não outra, e o que
-daria errado com a alternativa.**</span>
+O rótulo é consistente em 99,84% dos alertas, mas só em 78,5% dos incidentes. Trabalhar por
+evidência faria alertas com milhares de evidências dominarem o treino, e as evidências do mesmo
+alerta, todas com o mesmo rótulo, apareceriam dos dois lados da validação.
 
 ## Variáveis
 
-| Critério pede | Variável usada | Observação |
+| Origem | Variáveis | Observação |
 |:---|:---|:---|
-| &lt;dimensão pedida no critério&gt; | `nome_da_coluna` | &lt;o que ela representa&gt; |
-| &lt;dimensão pedida no critério&gt; | `nome_da_coluna` | &lt;o que ela representa&gt; |
-| — | `nome_da_coluna` | &lt;variável acrescentada e o que ela captura&gt; |
+| Alerta | `Category`, `DetectorId`, `AlertTitle` | As 3 categóricas |
+| Composição das evidências | `n_evidencias`, `n_tipos_entidade`, `ent_*`, `role_*`, `verdict_*` | Contagens por tipo de entidade, papel e veredito |
+| Entidades reais | `n_IpAddress`, `n_AccountName`, `n_DeviceId`, `n_Url`, `n_FileName`, `n_Sha256` | Sem os placeholders |
+| Suspeita | `susp_max`, `threat_family` | Ordinal e flag |
+| Técnicas MITRE | `n_tecnicas`, `tec_*` (30 técnicas mais frequentes) | Aprendidas só no treino |
+| Tempo e contexto | `hora`, `dia_semana`, `ordem_no_incidente`, `seg_desde_anterior`, `primeiro_alerta` | Só com alertas anteriores do incidente |
 
-<span style="color:red">**Descreva as variáveis derivadas, se houver, e o que elas separam
-que as variáveis originais não separavam.**</span>
+Ao todo são **87 numéricas e 3 categóricas**. Os detalhes estão em [Preparação](preparacao.md).
 
 ### Pré-processamento
 
-<span style="color:red">**Registre cada transformação e o motivo.**</span>
+Cada algoritmo recebe os dados no formato que aceita:
 
-??? note "Transformações que costumam entrar aqui"
-    - agrupamento de categorias raras em `Outros`, para que o modelo não gaste capacidade
-      descrevendo ruído;
-    - decisão sobre ausência: virar categoria própria, ser imputada ou excluir a linha;
-    - transformação de escala em contagens com cauda longa (`log1p`, padronização);
-    - codificação de categóricas, coerente com a técnica escolhida;
-    - balanceamento, quando a classe de interesse é rara.
+| Algoritmo | Numéricas | Categóricas |
+|:---|:---|:---|
+| Regressão Logística multinomial | Padronizadas (`StandardScaler`) | Top 50 + "Outros", depois one-hot |
+| Naive Bayes categórico | Discretizadas em 5 faixas por quantil | Top 50 + "Outros" como códigos inteiros |
+| Random Forest | Como estão | Top 50 + "Outros" como códigos inteiros |
+| LightGBM | Como estão | Top 50 + "Outros" como códigos inteiros |
+
+O **`TopNCodificador`** é um transformador próprio (seção 4.1). Ele mantém as 50 categorias
+mais frequentes de cada coluna e transforma as raras ou nunca vistas no código "Outros". O
+Top N é aprendido **dentro de cada fold de treino**, então não vaza informação da validação.
 
 ## Técnica
 
-<span style="color:red">**Explique por que esta técnica se aplica ao tipo de dado do
-problema.**</span>
-
 ```mermaid
 flowchart LR
-    A["entrada<br/>variáveis"] --> B["etapa 1<br/>transformação"]
-    B --> C["etapa 2<br/>modelo"]
-    C --> D["etapa 3<br/>caracterização do resultado"]
+    A["alertas<br/>87 numéricas + 3 categóricas"] --> B["ColumnTransformer<br/>escala / quantis / Top N"]
+    B --> C["classificador"]
+    C --> D["TP / BP / FP"]
 ```
 
-<span style="color:red">**Detalhe cada etapa do pipeline e onde ela é ajustada — em amostra
-ou na base completa.**</span>
+Cinco pipelines do scikit-learn (seção 4.2):
+
+| Modelo | Configuração |
+|:---|:---|
+| Baseline | `DummyClassifier(strategy="most_frequent")`: sempre a classe mais comum |
+| Regressão Logística | `max_iter=1000`, `class_weight="balanced"` |
+| Naive Bayes categórico | `CategoricalNB`, com numéricas discretizadas |
+| Random Forest | 200 árvores, `min_samples_leaf=5`, `class_weight="balanced_subsample"` |
+| LightGBM | 400 árvores, `learning_rate=0.05`, `num_leaves=63`, `class_weight="balanced"` |
+
+As classes são ponderadas (`balanced`) em todos os modelos que aceitam pesos, para compensar
+o desbalanceamento.
 
 ## Avaliação do modelo
 
 | Métrica | Leitura |
 |:---|:---|
-| &lt;métrica&gt; | &lt;maior ou menor é melhor, e o que ela mede&gt; |
-| &lt;métrica&gt; | &lt;maior ou menor é melhor, e o que ela mede&gt; |
+| **F1 macro** | Maior é melhor. Média do F1 das três classes, com o mesmo peso para cada uma. É o critério de escolha. |
+| **Recall `TruePositive`** | Maior é melhor. Fração dos ataques reais que o modelo reconhece. |
+| Acurácia | Maior é melhor, mas engana: o baseline já parece razoável chutando sempre a mesma classe. |
 
-<span style="color:red">**Descreva o desenho do experimento: divisão treino/teste, validação
-cruzada, faixa de hiperparâmetros testada e critério de escolha do modelo final.**</span>
+**Desenho do experimento (seção 4.3):**
+
+- **Validação cruzada agrupada:** `GroupKFold` com 3 folds, agrupando pela coluna `grupo`
+  (`OrgId` + `IncidentId`). Todos os alertas de um incidente ficam no mesmo fold.
+- **Amostra:** para comparar mais rápido, 30% dos incidentes (`FRACAO_INCIDENTES = 0.3`), o que
+  dá 368.963 alertas de 188.632 incidentes. O notebook recomenda usar 1.0 na versão final.
+- **Escolha:** o modelo com maior F1 macro médio é retreinado no treino completo e avaliado
+  **uma única vez** no teste oficial.
+
+### Resultado da validação
+
+| Modelo | F1 macro (média ± desvio, 3 folds) |
+|:---|:-:|
+| **Random Forest** | **0,783 ± 0,002** |
+| LightGBM | 0,778 ± 0,009 |
+| Regressão Logística | 0,738 ± 0,008 |
+| Naive Bayes categórico | 0,719 ± 0,005 |
+| Baseline (classe majoritária) | 0,199 ± 0,004 |
 
 !!! warning "Ressalva de métrica"
-    Use um bloco como este para registrar quando uma métrica engana no seu contexto — por
-    exemplo, acurácia com classes desbalanceadas, ou índices de separação em espaços
-    derivados de variáveis categóricas. Diga qual é o critério de desempate.
+    O baseline tem F1 macro de 0,199 porque acerta só a classe majoritária e erra as outras
+    duas. A acurácia dele parece aceitável, e esse contraste justifica usar F1 macro e recall
+    de `TruePositive`. Random Forest e LightGBM ficam próximos (diferença de 0,005, dentro de
+    um desvio do LightGBM). O Random Forest venceu e é mais estável entre os folds.
 
 ## Interpretação do resultado
 
-<span style="color:red">**Explique como o resultado é traduzido para o negócio: importância
-de variáveis, caracterização de grupos, regras extraídas. Se houver nomeação automática de
-grupos ou classes, descreva o critério.**</span>
+A seção 4.5 plota as **20 variáveis mais importantes** do Random Forest
+(`feature_importances_`).
+<span style="color:red">**Liste aqui as variáveis do topo do gráfico "Top 20 variáveis · Random Forest".**</span>
 
 ## Saídas
 
-| Arquivo | Conteúdo |
+| Artefato | Onde fica |
 |:---|:---|
-| `data/processed/nome.parquet` | &lt;o que contém&gt; |
-| `models/nome.joblib` | &lt;modelo serializado, para que serve&gt; |
-| `reports/figures/nome/*.png` | &lt;quais figuras&gt; |
+| Tabela `comparacao` (F1 macro, recall TP, acurácia e tempo de cada modelo) | Memória do notebook (seção 4.3) |
+| Gráfico "F1 macro na validação agrupada" | Saída da célula da seção 4.3 |
+| `modelo_final` (Random Forest treinado) | Memória do notebook; **não é salvo** em disco nem registrado no MLflow |

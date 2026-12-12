@@ -1,114 +1,94 @@
 # Preparação dos dados
 
-Esta página descreve **o que foi feito com os dados** entre a origem e a análise: como eles
-são materializados, que regras de limpeza foram aplicadas e como a transformação é
-conferida.
+Esta página descreve **o que foi feito com os dados** entre a origem e os modelos. Toda a
+preparação está na seção 3 do `Tema05_GUIDE_Triagem`. Os notebooks `02-ajustes-dados` e
+`03-preparacao` do template **não** foram usados (ver [Ambiente no Databricks](ambiente-databricks.md)).
 
-!!! tip "Como preencher esta página"
-    Preencha em par com [Entendimento dos dados](entendimento-dados.md): lá ficam os achados
-    de qualidade, aqui ficam as decisões tomadas a respeito deles.
-
-    Regras práticas:
-
-    - separe os dados em **camadas** e trate a camada bruta como imutável — reprocessar deve
-      sempre partir dela, nunca de um arquivo editado à mão;
-    - toda regra de limpeza vem acompanhada do **motivo**; regra sem motivo é removida na
-      primeira refatoração e o problema volta;
-    - a carga precisa ser **idempotente**: reexecutar não pode duplicar dado nem exigir
-      recomeçar do zero;
-    - registre as **conferências** que provam que a transformação não perdeu nem inventou
-      dado — é o que permite confiar nos números depois;
-    - decisão sobre outlier é decisão de negócio, não de código: declare se o extremo é
-      legítimo e o que foi feito com ele.
-
-## Arquitetura em camadas
+## Arquitetura
 
 ```mermaid
 flowchart TD
-    A["Origem<br/>formato e volume"] -->|"módulo de ingestão"| B
-    B["data/raw<br/>cópia imutável"] -->|"módulo de preparação"| C
-    C["data/processed/base curada<br/>colunas selecionadas e limpas"] --> D
-    D["data/processed/agregados<br/>um por objetivo"]
+    A["GUIDE_Train.csv / GUIDE_Test.csv<br/>volume databaseraw (imutável)"] -->|"pd.read_csv"| B
+    B["train_raw / test_raw<br/>uma linha por evidência"] -->|"limpar()"| C
+    C["evidências rotuladas e limpas"] -->|"agregar() + add_tecnicas()"| D
+    D["alertas_train / alertas_test<br/>uma linha por alerta, 97 colunas"]
 ```
 
-| Camada | Diretório | Papel |
+| Camada | Onde fica | Papel |
 |:---|:---|:---|
-| Bruta | `data/raw` | cópia imutável da origem |
-| Curada | `data/processed/<base curada>` | colunas selecionadas, tipadas e limpas |
-| Agregada | `data/processed/<agregados>` | um agregado por objetivo de negócio |
+| Bruta | `/Volumes/mltrabalho/raw/databaseraw/*.csv` | Cópia imutável da origem; toda execução parte dela |
+| Evidência limpa | Memória (`limpar`) | Linhas rotuladas, colunas removidas, ausências declaradas |
+| Alerta | Memória (`alertas_train`, `alertas_test`) | Uma linha por alerta, entrada dos modelos |
 
-## Materialização da camada bruta
-
-<span style="color:red">**Explique como a origem é copiada para `data/raw`: em que
-granularidade, em que formato e por quê.**</span>
-
-```
-data/raw/nome_do_arquivo_particao=valor.parquet
-```
-
-<span style="color:red">**Diga se a operação é idempotente e o que garante isso (manifesto,
-arquivo de controle, conferência de contagem contra a origem).**</span>
-
-!!! note "Decisão técnica (opcional)"
-    Use um bloco como este para registrar uma escolha de implementação não óbvia —
-    ordenação, compressão, particionamento, uso de memória — e o motivo dela.
+!!! note "Nada é gravado em disco"
+    A base tratada só existe durante a execução. Reexecutar o notebook recria tudo a partir dos
+    CSV, então a preparação é idempotente. Os schemas `bronze`, `silver` e `gold` do catálogo
+    estão vazios.
 
 ## Regras de limpeza
 
-<span style="color:red">**Indique onde as regras estão implementadas e se são aplicadas em
-uma única passada.**</span>
+Decisões da seção 3 do notebook, implementadas na função `limpar`:
 
 | # | Regra | Motivo |
 |:-:|:---|:---|
-| 1 | &lt;o que a regra faz&gt; | &lt;por que ela é necessária&gt; |
-| 2 | &lt;o que a regra faz&gt; | &lt;por que ela é necessária&gt; |
-| 3 | &lt;o que a regra faz&gt; | &lt;por que ela é necessária&gt; |
+| 1 | Remover linhas sem `IncidentGrade` | Sem rótulo, a linha não treina nem avalia |
+| 2 | Remover `ActionGrouped` e `ActionGranular` | **Vazamento**: são preenchidas depois da triagem |
+| 3 | Remover `ResourceType`, `EmailClusterId`, `AntispamDirection` e `Roles` | Quase vazias (mais de 97% de nulos) |
+| 4 | `ThreatFamily` vira a flag `tem_threat_family` | Quase vazia, mas a presença pode indicar ataque |
+| 5 | `SuspicionLevel` e `LastVerdict` vazios viram `Nenhum` | O vazio significa "não avaliado" |
+| 6 | Manter `MitreTechniques` | Base das técnicas mais frequentes; o nulo significa "nenhuma técnica" |
+| 7 | Tratar o valor dominante de cada ID como ausente | É um placeholder de "não se aplica" (ver [Entendimento dos dados](entendimento-dados.md)) |
 
-??? note "Regras que costumam aparecer aqui"
-    - seleção das colunas que sustentam os objetivos, para reduzir uma tabela larga a um
-      conjunto navegável;
-    - normalização de texto (`trim`, caixa, acentuação) — sem isso a mesma categoria vira
-      várias;
-    - conversão de sentinelas em `NULL`, com as exceções deliberadas declaradas;
-    - `coalesce` nas métricas, para que somas não virem nulo;
-    - renomeação de rótulos longos, para que gráficos e tabelas fiquem legíveis;
-    - derivação de colunas novas a partir das existentes.
+## Agregação por alerta
 
-<span style="color:red">**Se houver dicionário de dados, diga onde ele fica e se registra a
-expressão que origina cada coluna curada — é o que mantém a rastreabilidade até o campo
-bruto.**</span>
+A função `agregar` transforma as evidências em **uma linha por alerta**, porque o rótulo é
+consistente no alerta (99,84%) e não no incidente.
+
+| Grupo de variáveis | Como é calculado |
+|:---|:---|
+| Identificação | `OrgId`, `IncidentId`, `Category`, `DetectorId`, `AlertTitle`, `MitreTechniques` (primeiro valor) e `Timestamp` (o menor) |
+| Rótulo | `IncidentGrade` do **pior caso** no alerta (TP > BP > FP), para resolver os 0,16% conflitantes |
+| Volume | `n_evidencias`, `n_tipos_entidade` |
+| Suspeita | `susp_max` (Nenhum = 0, Suspicious = 1, Incriminated = 2), `threat_family` |
+| Entidades reais | `n_IpAddress`, `n_AccountName`, `n_DeviceId`, `n_Url`, `n_FileName`, `n_Sha256`: contagem de evidências com valor real, sem o placeholder |
+| Composição | Contagens por `EntityType` (`ent_*`), por `EvidenceRole` (`role_*`) e por `LastVerdict` (`verdict_*`) |
+| Tempo | `hora`, `dia_semana` |
+| Contexto do incidente | `ordem_no_incidente`, `seg_desde_anterior`, `primeiro_alerta`, calculados **só com alertas anteriores**, sem olhar o futuro |
+| Técnicas | `n_tecnicas` e uma coluna `tec_*` para cada uma das 30 técnicas MITRE mais frequentes no treino |
+| Grupo | `grupo` = `OrgId` + `IncidentId`, usado na validação |
 
 ## Conferências
 
-Validações executadas antes de seguir para a análise:
+- **Ordinais mapeadas:** a seção 3.2 confere que todos os valores de `SuspicionLevel`
+  (Suspicious, Incriminated e vazio) têm posição em `ORD_SUSP`. Resultado: nenhum valor ficou
+  sem ordem.
+- **Escala do alvo:** o `00-dicionario-dados-ajustado` confere que todo valor de `IncidentGrade` está
+  em `escala.csv`.
+- **Tamanho após a agregação:** o treino ficou com **1.248.789 alertas × 97 colunas**, com
+  distribuição de 43,1% TP, 36,7% BP e 20,2% FP.
+- **Treino e teste separados:** o teste é preparado com os mesmos placeholders e as mesmas 30
+  técnicas aprendidos no treino, e as colunas são alinhadas às do treino. Resultado: **637.320
+  alertas** no teste e **nenhum incidente em comum** com o treino.
 
-- **contagem de linhas** — &lt;o que é comparado com o quê&gt;;
-- **métricas** — &lt;quais somas precisam bater entre camadas&gt;;
-- **efeito da limpeza** — &lt;cardinalidade antes e depois nas dimensões afetadas&gt;;
-- **perfil de qualidade** — &lt;onde o relatório de nulos e cardinalidade é gravado&gt;;
-- **totais dos agregados** — &lt;cada agregado reproduz o total do seu recorte&gt;.
+## Variáveis do modelo
 
-## Agregados
+Seção 3.5 do notebook:
 
-Um agregado por objetivo de negócio, no menor grão que aquele objetivo precisa.
-
-| Agregado | Objetivo | Grão |
-|:---|:-:|:---|
-| `nome_do_agregado` | &lt;n&gt; | &lt;dimensões que compõem o grão&gt; |
-| `nome_do_agregado` | &lt;n&gt; | &lt;dimensões que compõem o grão&gt; |
-
-A coluna **Objetivo** referencia a numeração dos [critérios de sucesso](criterios-sucesso.md).
+- **Fora do modelo:** `OrgId`, `IncidentId`, `grupo`, `Timestamp`, `MitreTechniques` (já
+  representada pelas colunas `tec_*`), `grade_ord` e `IncidentGrade`.
+- **Categóricas (3):** `Category`, `DetectorId` e `AlertTitle`. O `OrgId` fica de fora
+  (`USAR_ORGID = False`) para o modelo não decorar o "jeito" de cada organização.
+- **Numéricas (87):** todas as demais colunas agregadas.
 
 ## Tratamento de outliers
 
-<span style="color:red">**Declare se os valores extremos são legítimos, se foram removidos
-ou mantidos, e o que é usado onde o extremo distorce a leitura (mediana, corte por quantil,
-escala logarítmica).**</span>
+Os valores extremos são **legítimos**: alertas com milhares de evidências são rajadas reais (a
+razão variância/média de evidências por alerta é 98). Eles são mantidos. Os modelos de árvore
+não são sensíveis à escala, a Regressão Logística recebe as numéricas padronizadas e o Naive
+Bayes as recebe discretizadas em quantis.
 
 ## Reprodução
 
-```bash
-# comandos que refazem cada camada
-uv run invoke ingestao      # data/raw
-uv run invoke preparacao    # data/processed
-```
+Execute as seções 0 a 3 do `Tema05_GUIDE_Triagem`. A limpeza cria uma cópia filtrada da base,
+então por alguns segundos há duas versões na memória. Se o Databricks ficar sem memória nesse
+ponto, é preciso usar uma computação com mais RAM.

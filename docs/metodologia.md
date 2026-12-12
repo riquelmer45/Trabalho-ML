@@ -1,6 +1,6 @@
 # Metodologia
 
-O projeto será desenvolvido seguindo a metodologia de ciência de dados da área de governança de dados da organização.
+O projeto é desenvolvido seguindo a metodologia CRISP-DM, adaptada a um trabalho acadêmico de Machine Learning.
 
 ## CRISP-DM
 
@@ -109,9 +109,7 @@ No que tange ao campo ciência de dados dentro de projetos que envolvem essa ár
 
 |Ferramenta            | Descrição                            |
 |:---------------------|:--------------------------------     |
-|:simple-github: Gitlab|Gerenciar o controle de versões.      |
-|:simple-uv: uv|Para gerenciamento de libs do projeto.|
-|:simple-python: uv python|Controle de versões do python.        |
-|:simple-jupyter:Jupyter notebook|Ambiente para escrever os scripts necessários.|
-|:fontawesome-solid-list-check: Python|Realizar as atividades de ETL, análise exploratória dos dados e construção de modelos preditivos, bem como atividades relacionadas.|
-|:material-bookshelf: Bibliotecas|Pandas, numpy Scrapy, Selenium, requests, scikit-learn, Matplotlib, Seaborn, Plotly, Folium.|
+|:simple-databricks: Databricks|Ambiente onde o trabalho é executado: notebooks, computação serverless e dados em um volume do Unity Catalog (ver [Ambiente no Databricks](ambiente-databricks.md)).|
+|:fontawesome-solid-list-check: Python|Linguagem de todos os notebooks.|
+|:material-bookshelf: Bibliotecas|pandas, numpy, Matplotlib, Seaborn, SciPy, scikit-learn, LightGBM, prince (análise de correspondência) e circlify.|
+|:simple-materialformkdocs: MkDocs|Geração desta documentação, a partir do repositório-modelo da disciplina.|
