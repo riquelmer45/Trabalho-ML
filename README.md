@@ -1,97 +1,134 @@
-# <Título do projeto>
+# Tema 05 · Triagem de incidentes no SOC (Microsoft GUIDE)
 
-Insira aqui uma introdução para que o leitor entenda o contexto e os problemas identificados. Tente apresentar uma justificativa para o projeto. É desejável que também se insira um [graphical abstract](https://www.elsevier.com/authors/tools-and-resources/visual-abstract).
+Centros de operações de segurança (SOC) recebem mais alertas do que conseguem investigar. Cada
+incidente precisa ser triado por um analista, que decide se ele é uma **ameaça real**
+(`TruePositive`), uma **atividade legítima que acionou a detecção** (`BenignPositive`) ou um
+**alarme falso** (`FalsePositive`). Descartar um ataque real como alarme falso é o erro mais
+caro.
 
-## Objetivos e resultados chave
+Este trabalho da disciplina de Machine Learning usa a base pública **Microsoft GUIDE** para
+treinar modelos que classificam cada alerta nessas três classes, **protegendo principalmente
+os `TruePositive`**. Todo o processamento foi feito no **Databricks**, seguindo a metodologia
+**CRISP-DM**.
 
-Em termos simples, os "Objetivos" se relacionam com a meta do projeto, e os "Resultados-Chave" expressam como essa meta será alcançada. Os Objetivos e resultados chave devem ser definidos no início de um projeto. A ideia é escolher uma métrica associada a um projeto e defini-la como o objetivo. Isso mostra a meta que você deseja alcançar. Em seguida, os resultados-chave são definidos para mostrar como atingir o objetivo. Os resultados principais são mensuráveis ​​e geralmente limitados a três a cinco por objetivo.
+## Objetivos e resultados-chave
 
-Em síntese, os objetivos estão ligados as entregas e os resultados chave aos passos que precisam se seguir para conseguir alcançar os resultados.
-Exemplo de objetivos e resultados chave aplicados a projetos de ciência de dados.
+- **Conhecer a base e sua qualidade**
+    - Descrever as 45 colunas: significado, tipo, cardinalidade e % de ausentes.
+    - Verificar em que nível o rótulo é consistente (evidência, alerta ou incidente).
+    - Investigar os nulos e os valores "placeholder" nas colunas de ID.
+    - Fazer as análises univariada, bivariada, multivariada, de outliers e de correlação.
+- **Classificar o grau de cada alerta**
+    - Agregar as evidências em uma linha por alerta, sem vazamento de dados.
+    - Comparar cinco modelos com validação cruzada agrupada por incidente (`GroupKFold`).
+    - Superar o modelo de referência (classe majoritária) em F1 macro.
+- **Proteger os ataques reais**
+    - Medir o recall de `TruePositive` e analisar o erro "ataque real previsto como alarme
+      falso".
 
- - Realizar uma análise exploratória de dados de <conjunto de dados>
-    - Indentificar variáveis, descrevê-las e definir os tipos de dados
-    - Realizar transformação de variáveis (codificação)
-    - Tratar de valores faltantes e valores discrepantes
-    - ...
- - Criar modelo de detecção de fakenews
-    - Realizar transformação de dados textuais utilizando o tf-idf
-    - ...
- - ...
+### Resultado
+
+| Modelo | F1 macro (validação) |
+|:---|:-:|
+| **Random Forest** | **0,783** |
+| LightGBM | 0,778 |
+| Regressão Logística | 0,738 |
+| Naive Bayes categórico | 0,719 |
+| Referência (classe majoritária) | 0,199 |
+
+O Random Forest, avaliado no teste oficial (637.320 alertas), chegou a **F1 macro de 0,796**,
+**recall de `TruePositive` de 0,831** e **precisão de `TruePositive` de 0,943**.
+
+## Dados
+
+| Item | Valor |
+|:---|:---|
+| Base | Microsoft GUIDE (`GUIDE_Train.csv` e `GUIDE_Test.csv`) |
+| Treino | 9.516.837 evidências, 1.265.644 alertas, 466.151 incidentes, 5.769 organizações |
+| Período | 20/11/2023 a 17/06/2024 |
+| Alvo | `IncidentGrade`: `TruePositive`, `BenignPositive`, `FalsePositive` |
+| Local no Databricks | `/Volumes/mltrabalho/raw/databaseraw/` |
+
+Os arquivos de dados (3,3 GB) não ficam no repositório.
 
 ## Conteúdo
 
-Utilize esta seção para descrever o que cada notebook faz. Se tiver gerado algum relatório, também utilize essa seção para descrevêlo. Isso facilitará a leitura.
+Os notebooks estão no workspace do Databricks, na pasta `ML Trabalho`:
+
+| Notebook | O que faz |
+|:---|:---|
+| `00-dicionario-dados-ajustado` | Dicionário das 45 colunas; grava `dicionario.csv` e `escala.csv` no volume |
+| `01-analise-exploratoria-ajustado` | Análise exploratória completa; grava mais de 200 figuras e tabelas em `eda/` e gera 10 insights |
+| `Tema05_GUIDE_Triagem` | Notebook principal: investigação dos nulos, limpeza, agregação por alerta, cinco modelos, validação agrupada e avaliação no teste |
+| `2-ajustes-dados-ajustado` | Adaptação do notebook de ajustes do template, em andamento |
+
+A documentação completa, com uma página por fase do CRISP-DM, está em [`docs/`](docs/) e em
+PDF em [`reports/documentacao.pdf`](reports/documentacao.pdf).
 
 ## Utilização
 
-Descreva aqui quais os passos necessários (dependências externas, comandos, etc.) para replicar o seu projeto. Instalação de dependências necessárias, criação de ambientes virtuais, etc. Este modelo é baseado em um projeto utilizando o [uv](https://docs.astral.sh/uv/) como gerenciador de dependências e ambientes virtuais. Você pode utilizar o `conda`, ambientes virtuais genéricos do Python ou até mesmo containers do docker. Mas tente fazer algo que seja facilmente reprodutível.
+### Rodar o trabalho (Databricks)
 
-Passos básicos com o `uv`:
+1. Crie uma conta no [Databricks Free Edition](https://www.databricks.com/learn/free-edition).
+2. Crie o catálogo, o schema e o volume:
+
+    ```sql
+    CREATE CATALOG IF NOT EXISTS mltrabalho;
+    CREATE SCHEMA  IF NOT EXISTS mltrabalho.raw;
+    CREATE VOLUME  IF NOT EXISTS mltrabalho.raw.databaseraw;
+    ```
+
+3. Envie `GUIDE_Train.csv` e `GUIDE_Test.csv` para o volume `mltrabalho.raw.databaseraw`.
+4. Importe os notebooks e rode, nesta ordem, com computação **Serverless**:
+   `00-dicionario-dados-ajustado` → `01-analise-exploratoria-ajustado` →
+   `Tema05_GUIDE_Triagem`.
+
+As bibliotecas que faltam (`lightgbm`, `prince`, `circlify`) são instaladas pelos próprios
+notebooks com `%pip install`.
+
+### Ver a documentação (computador local)
+
+É preciso ter o [uv](https://docs.astral.sh/uv/getting-started/installation/). O uv instala
+sozinho o Python 3.12, a versão fixada em [`.python-version`](.python-version).
 
 ```bash
-# Instalar o uv (caso ainda não tenha)
-# https://docs.astral.sh/uv/getting-started/installation/
+# Instalar as dependências da documentação
+uv sync --only-group docs
 
-# Criar o ambiente virtual e instalar todas as dependências (usa o uv.lock)
-uv sync
+# Abrir o site em http://127.0.0.1:8000
+uv run --only-group docs mkdocs serve
 
-# Instalar os hooks de pre-commit (ruff + nbstripout)
-uv run pre-commit install
-
-# Listar as tarefas disponíveis do projeto
-uv run invoke --list
-
-# Exemplos de tarefas
-uv run invoke lab     # Abre o JupyterLab
-uv run invoke app     # Executa a aplicação Streamlit
-uv run invoke docs    # Serve a documentação localmente
-uv run invoke lint    # Verifica o código com o ruff
-uv run invoke test    # Executa os testes com o pytest
-
-# Adicionar uma nova dependência
-uv add <pacote>
-
-# Adicionar uma dependência de desenvolvimento ou de documentação
-uv add --group dev <pacote>
-uv add --group docs <pacote>
+# Gerar o site estático em site/
+uv run --only-group docs mkdocs build
 ```
 
-A versão do Python utilizada está fixada em [`.python-version`](.python-version); o `uv` instala e usa essa versão automaticamente.
+O passo a passo completo, com a geração do PDF, está em
+[`docs/preparacao-ambiente.md`](docs/preparacao-ambiente.md).
 
 ## Desenvolvedores
- - [Contribuidor 1](http://github.com/contribuidor_1)
- - [Contribuidor 2](http://github.com/contribuidor_2)
+
+- [Riquelmer Modesto](https://github.com/riquelmer45)
+- William Silva
+- Carlos Eduardo
+- David Wanderley
 
 ## Organização de diretórios
 
-> **Nota**: essa seção é somente para entendimento do usuário do template. Por favor removê-la quando for atualizar este `README.md`
-
 ```
 .
-├── .github/                # Templates de issues/PRs e CODEOWNERS
-├── data/                   # Diretório contendo todos os arquivos de dados (Geralmente está no git ignore ou git LFS)
-│   ├── external/           # Arquivos de dados de fontes externas
-│   ├── processed/          # Arquivos de dados processados
-│   └── raw/                # Arquivos de dados originais, imutáveis
-├── docs/                   # Documentação do projeto publicada com o MkDocs
-├── models/                 # Modelos treinados e serializados, predições ou resumos de modelos
-├── notebooks/              # Diretório contendo todos os notebooks utilizados nos passos
-├── references/             # Dicionários de dados, manuais e todo o material exploratório
-├── reports/                # Análises geradas como html, latex, etc
-│   └── figures/            # Imagens utilizadas nas análises
-├── src/                    # Código fonte utilizado nesse projeto
-│   ├── data/               # Classes e funções utilizadas para download e processamento de dados
-│   ├── deployment/         # Classes e funções utilizadas para implantação do modelo
-│   └── model/              # Classes e funções utilizadas para modelagem
-├── tests/                  # Testes automatizados executados com o pytest
-├── .pre-commit-config.yaml # Hooks de qualidade executados antes de cada commit (ruff, nbstripout)
-├── .python-version         # Versão do Python utilizada pelo uv para criar o ambiente
-├── LICENSE                 # Licença do projeto
+├── docs/                   # Documentação do projeto (MkDocs), uma página por fase do CRISP-DM
+│   └── imagens/            # Figuras usadas nas páginas
+├── reports/
+│   └── documentacao.pdf    # Documentação completa em PDF
+├── data/, models/,         # Pastas do template da disciplina, não usadas:
+│   notebooks/, src/,       # o processamento acontece no Databricks
+│   tests/, tasks.py
 ├── mkdocs.yml              # Configuração do site de documentação
-├── pyproject.toml          # Arquivo de dependências para reprodução do projeto
-├── uv.lock                 # Arquivo com subdependências do projeto principal (lockfile do uv)
-├── README.md               # Informações gerais do projeto
-└── tasks.py                # Arquivo com funções para criação de tarefas utilizadas pelo invoke
-
+├── pyproject.toml          # Dependências (grupo "docs" para a documentação)
+├── uv.lock                 # Versões exatas instaladas pelo uv
+├── .python-version         # Versão do Python usada pelo uv
+├── LICENSE                 # Licença do projeto
+└── README.md               # Este arquivo
 ```
+
+Repositório criado a partir do template de projetos de ciência de dados da disciplina.
