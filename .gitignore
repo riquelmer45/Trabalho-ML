@@ -185,3 +185,9 @@ cython_debug/
 
 # ruff
 .ruff_cache/
+
+# Dados do projeto: grandes demais para o Git ou gerados pelos notebooks
+data/raw/*
+data/processed/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
