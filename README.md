@@ -109,10 +109,10 @@ O passo a passo completo, com a geração do PDF, está em
 
 ## Desenvolvedores
 
-- [Riquelmer Modesto](https://github.com/riquelmer45)
-- William Silva
-- Carlos Eduardo
-- David Wanderley
+- [Riquelmer Modesto](https://github.com/riquelmer45) - Orquestração do time, analise e resisão.
+- William Silva    - Tratamento e preparação dos dados
+- Carlos Eduardo    - Analise e desempenho dos modelos
+- David Wanderley    - Documentação
 
 ## Organização de diretórios
 
