@@ -57,6 +57,29 @@ Uma primeira modelagem, por **alerta**, chegou a F1 macro de 0,796, mas não é 
 
 Os arquivos de dados (3,3 GB) não ficam no repositório.
 
+### Baixar a base
+
+**[⬇ Baixar a base GUIDE (zip, 538 MB)](https://www.kaggle.com/api/v1/datasets/download/Microsoft/microsoft-security-incident-prediction)** · [Página no Kaggle](https://www.kaggle.com/datasets/Microsoft/microsoft-security-incident-prediction)
+
+O link salva o zip na pasta de downloads do navegador; depois, extraia os CSV em `data/raw/`. Para
+baixar direto na pasta certa, rode os comandos abaixo na raiz do repositório:
+
+**Windows (PowerShell):**
+
+```powershell
+curl.exe -L --fail -o data/raw/guide.zip https://www.kaggle.com/api/v1/datasets/download/Microsoft/microsoft-security-incident-prediction
+tar.exe -xf data/raw/guide.zip -C data/raw
+Remove-Item data/raw/guide.zip
+```
+
+**Linux ou macOS:**
+
+```bash
+curl -L --fail -o data/raw/guide.zip https://www.kaggle.com/api/v1/datasets/download/Microsoft/microsoft-security-incident-prediction
+unzip data/raw/guide.zip -d data/raw
+rm data/raw/guide.zip
+```
+
 ## Conteúdo
 
 Os notebooks estão em [`notebooks/`](notebooks/):
@@ -81,7 +104,7 @@ PDF em [`reports/documentacao.pdf`](reports/documentacao.pdf).
 
 ### Rodar o trabalho
 
-1. Baixe a base GUIDE e coloque `GUIDE_Train.csv` e `GUIDE_Test.csv` em `data/raw/` ou, no
+1. [Baixe a base GUIDE](#baixar-a-base) e coloque `GUIDE_Train.csv` e `GUIDE_Test.csv` em `data/raw/` ou, no
    Databricks, no volume `mltrabalho.raw.databaseraw`.
 2. Execute os notebooks de 00 a 06, em ordem. Eles reconhecem o ambiente e ajustam os caminhos.
 
