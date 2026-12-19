@@ -1,0 +1,82 @@
+{
+  "modelo": "LightGBM",
+  "hiperparametros": {
+    "num_leaves": 127
+  },
+  "validacao_temporal": {
+    "XGBoost": {
+      "f1_macro_media": 0.6800661230314756,
+      "f1_macro_desvio": 0.025485907244746874,
+      "melhores_hiperparametros": {
+        "max_depth": 10
+      }
+    },
+    "LightGBM": {
+      "f1_macro_media": 0.6798830414864825,
+      "f1_macro_desvio": 0.02736493679026193,
+      "melhores_hiperparametros": {
+        "num_leaves": 127
+      }
+    },
+    "Random Forest": {
+      "f1_macro_media": 0.6795799233242055,
+      "f1_macro_desvio": 0.030620458037872198,
+      "melhores_hiperparametros": {
+        "min_samples_leaf": 1
+      }
+    },
+    "Regressão Logística": {
+      "f1_macro_media": 0.6375729174787943,
+      "f1_macro_desvio": 0.025105983634317694,
+      "melhores_hiperparametros": {
+        "C": 1.0
+      }
+    },
+    "Naive Bayes categórico": {
+      "f1_macro_media": 0.5486793879680616,
+      "f1_macro_desvio": 0.03104872393096577,
+      "melhores_hiperparametros": {
+        "faixas__n_bins": 10,
+        "modelo__alpha": 1.0
+      }
+    }
+  },
+  "referencia_teste": {
+    "acurácia": 0.4888035090033639,
+    "acurácia balanceada": 0.3333333333333333,
+    "F1 macro": 0.2188797944333071,
+    "recall TruePositive": 0.0
+  },
+  "teste": {
+    "F1 macro": 0.6922537087826667,
+    "acurácia balanceada": 0.7084658551786868,
+    "recall TruePositive": 0.7287975695554845,
+    "F1 ponderado": 0.7130116386028507,
+    "acurácia (só para comparar)": 0.7047061539476288
+  },
+  "teste_por_classe": {
+    "FalsePositive": {
+      "precisão": 0.8007000384772922,
+      "recall": 0.6976693884172389,
+      "F1": 0.7456424245226316
+    },
+    "BenignPositive": {
+      "precisão": 0.8023359382866172,
+      "recall": 0.698930607563337,
+      "F1": 0.7470720590780592
+    },
+    "TruePositive": {
+      "precisão": 0.4872674791533034,
+      "recall": 0.7287975695554845,
+      "F1": 0.5840466427473091
+    }
+  },
+  "binario_ataque": {
+    "incidentes de ataque no teste": 0.20625288569355582,
+    "precisão (ataque)": 0.4872674791533034,
+    "recall (ataque)": 0.7287975695554845,
+    "F1 (ataque)": 0.5840466427473091,
+    "AP (fila inteira)": 0.6574887413323093
+  },
+  "rapido": false
+}

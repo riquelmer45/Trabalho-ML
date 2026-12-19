@@ -111,6 +111,20 @@ PDF em [`reports/documentacao.pdf`](reports/documentacao.pdf).
 As dependências e o passo a passo de cada ambiente estão em
 [`docs/preparacao-ambiente.md`](docs/preparacao-ambiente.md).
 
+### Abrir o painel dos resultados
+
+O painel mostra as métricas, a fila do analista e o efeito de mudar o corte de alarme. Os dados dele
+já estão no repositório: não é preciso baixar a base nem rodar os notebooks. Com o Python 3.12
+instalado, na raiz do repositório (Windows):
+
+```powershell
+py -3.12 -m venv .venv
+.venv\Scripts\python -m pip install streamlit
+.venv\Scripts\python -m streamlit run src/deployment/app.py
+```
+
+O painel abre em <http://localhost:8501>. Quem usa o uv pode rodar `uv run invoke app`.
+
 ### Ver a documentação (computador local)
 
 É preciso ter o [uv](https://docs.astral.sh/uv/getting-started/installation/). O uv instala
@@ -147,8 +161,10 @@ O passo a passo completo, com a geração do PDF, está em
 │   └── documentacao.pdf    # Documentação completa em PDF
 ├── notebooks/              # Notebooks 00 a 06
 ├── data/                   # Dados brutos e processados (fora do repositório)
-├── models/, src/,          # Pastas do template da disciplina, não usadas
-│   tests/, tasks.py
+├── src/deployment/         # Painel Streamlit (app.py) e os dados dele
+├── tests/                  # Testes do painel
+├── tasks.py                # Atalhos do invoke (painel, documentação, testes)
+├── models/                 # Pasta do template da disciplina, não usada
 ├── mkdocs.yml              # Configuração do site de documentação
 ├── pyproject.toml          # Dependências (grupo "docs" para a documentação)
 ├── uv.lock                 # Versões exatas instaladas pelo uv
