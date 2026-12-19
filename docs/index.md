@@ -9,27 +9,31 @@ ferramentas de detecção. Cada incidente precisa ser triado por um analista, qu
 um ataque real descartado por engano é o erro mais caro.
 
 Este trabalho usa a base pública **Microsoft GUIDE** para treinar modelos que classificam cada
-alerta em uma dessas três classes, **protegendo principalmente os `TruePositive`**. Todo o
-trabalho foi executado no **Databricks** (ver [Ambiente no Databricks](ambiente-databricks.md))
-e segue a metodologia [CRISP-DM](metodologia.md).
+incidente em uma dessas três classes, **protegendo principalmente os `TruePositive`**. Os notebooks
+00 a 06 são feitos para rodar no computador local e no Databricks (ver
+[Preparação do ambiente](preparacao-ambiente.md)) e seguem a metodologia
+[CRISP-DM](metodologia.md).
 
 ## Dados do projeto
 
 | Item | Valor |
 |:---|:---|
 | Base | Microsoft GUIDE (`GUIDE_Train.csv` e `GUIDE_Test.csv`) |
-| Treino | 9.516.837 evidências, 1.265.644 alertas, 466.151 incidentes, 5.769 organizações |
+| Treino | 9.516.837 evidências, 1.265.644 alertas, 730.778 incidentes, 5.769 organizações |
 | Colunas | 45 |
 | Período do treino | 20/11/2023 a 17/06/2024 |
 | Alvo | `IncidentGrade`: `TruePositive`, `BenignPositive`, `FalsePositive` |
-| Unidade de análise | o **alerta** (evidências agregadas por `AlertId`) |
+| Unidade de análise | o **incidente** (evidências agregadas por `OrgId` + `IncidentId`) |
 
 ### Resultado principal
 
-O **Random Forest** foi o melhor dos cinco modelos testados. No teste oficial (637.320
-alertas), alcançou **F1 macro de 0,796** e **recall de 0,831 para `TruePositive`**, contra
-0,199 de F1 macro do modelo de referência que sempre prevê a classe mais comum. Os detalhes
-estão em [Avaliação dos resultados](avaliacao.md).
+O **LightGBM** foi o modelo escolhido entre os cinco testados. No teste oficial (303.220
+incidentes), alcançou **F1 macro de 0,692**, contra 0,219 da referência que sempre prevê a classe
+mais comum. Com a **política de alarme**, 47,8% dos incidentes saem da fila do analista e **91,9% dos
+ataques** continuam nela. Os detalhes estão em [Avaliação dos resultados](avaliacao.md).
+
+Uma primeira modelagem, por alerta, está registrada em
+[Abordagem por alerta](abordagem-por-alerta.md).
 
 ### Levantamento inicial
 
@@ -50,7 +54,7 @@ estão em [Avaliação dos resultados](avaliacao.md).
 ### Objetivos de negócio
 
 !!! quote ""
-    Classificar cada alerta como `TruePositive`, `BenignPositive` ou `FalsePositive`, para
+    Classificar cada incidente como `TruePositive`, `BenignPositive` ou `FalsePositive`, para
     que o SOC priorize as ameaças reais e reduza o esforço com falsos alarmes, sem descartar
     ataques verdadeiros. Os objetivos detalhados estão em
     [Critérios de sucesso](criterios-sucesso.md).
@@ -63,6 +67,7 @@ estão em [Avaliação dos resultados](avaliacao.md).
 | :--------- | :----- | :---------------------------------------------------------------- | :---- |
 | 10/12/2026 | 0.1    | Estrutura inicial da documentação                                  | <span style="color:red">**Nome do autor**</span> |
 | 11/12/2026 | 0.2    | Documentação refeita com base nos notebooks executados no Databricks | <span style="color:red">**Nome do autor**</span> |
+| 19/12/2026 | 0.3    | Resultado por incidente (notebooks 00 a 06), correção da chave do incidente, política de alarme e implantação simulada | <span style="color:red">**Nome do autor**</span> |
 
 ### Dados do solicitante
 

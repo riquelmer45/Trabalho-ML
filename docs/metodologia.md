@@ -109,7 +109,7 @@ No que tange ao campo ciência de dados dentro de projetos que envolvem essa ár
 
 |Ferramenta            | Descrição                            |
 |:---------------------|:--------------------------------     |
-|:simple-databricks: Databricks|Ambiente onde o trabalho é executado: notebooks, computação serverless e dados em um volume do Unity Catalog (ver [Ambiente no Databricks](ambiente-databricks.md)).|
+|:simple-databricks: Databricks|Ambiente da primeira versão do trabalho (ver [Ambiente no Databricks](ambiente-databricks.md)). Os notebooks 00 a 06 também rodam no computador local.|
 |:fontawesome-solid-list-check: Python|Linguagem de todos os notebooks.|
 |:material-bookshelf: Bibliotecas|pandas, numpy, Matplotlib, Seaborn, SciPy, scikit-learn, LightGBM, prince (análise de correspondência) e circlify.|
 |:simple-materialformkdocs: MkDocs|Geração desta documentação, a partir do repositório-modelo da disciplina.|

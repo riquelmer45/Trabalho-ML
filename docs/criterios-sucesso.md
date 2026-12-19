@@ -3,16 +3,16 @@
 O sucesso do projeto é dado à completude dos objetivos de negócio definidos a seguir. Cada
 objetivo está descrito no formato de história de usuário (**Como** / **Quero** / **Para** /
 **Objetivo**), acompanhado dos respectivos critérios de aceite. A situação de cada critério
-reflete o que foi executado no Databricks.
+reflete o que foi executado nos notebooks 00 a 06.
 
 ## Visão geral
 
 | # | Objetivo de negócio | Solicitante (papel) | Entrega principal |
 |:-:|:---|:---|:---|
 | 1 | Conhecer a base e sua qualidade | Analista de SOC / cientista de dados | `00-dicionario-dados-ajustado` e `01-analise-exploratoria-ajustado` |
-| 2 | Classificar o grau de cada alerta | Analista de SOC | `Tema05_GUIDE_Triagem`, seções 3 e 4 |
-| 3 | Proteger os ataques reais (`TruePositive`) | Gestor do SOC | `Tema05_GUIDE_Triagem`, seção 4.4 |
-| 4 | Descobrir perfis de alerta sem usar o rótulo | Gestor do SOC | `Tema05_GUIDE_Triagem`, seção 5 (planejada) |
+| 2 | Classificar o grau de cada incidente | Analista de SOC | Notebooks 02, 03 e 04-1 |
+| 3 | Proteger os ataques reais (`TruePositive`) | Gestor do SOC | `05-avaliacao` e `06-implantacao` |
+| 4 | Descobrir perfis de alerta sem usar o rótulo | Gestor do SOC | Planejada, não executada |
 
 ---
 
@@ -32,25 +32,25 @@ reflete o que foi executado no Databricks.
     - [x] Fazer as análises univariada, bivariada, multivariada, de outliers e de correlação
 
     **Entrega:** `00-dicionario-dados-ajustado` (`dicionario.csv`, `escala.csv`),
-    `01-analise-exploratoria-ajustado` (`eda/figuras`, `eda/tabelas`) e seções 1 e 2 do
-    `Tema05_GUIDE_Triagem`.
+    `01-analise-exploratoria-ajustado` (`eda/figuras`, `eda/tabelas`) e
+    `02_ajustes_dados_Ajustado`.
 
-## 2. Classificar o grau de cada alerta
+## 2. Classificar o grau de cada incidente
 
 ???+ success "Modelo de classificação de `IncidentGrade`"
     **Como** analista de SOC<br>
-    **Quero** que cada alerta receba uma previsão de `TruePositive`, `BenignPositive` ou `FalsePositive`<br>
+    **Quero** que cada incidente receba uma previsão de `TruePositive`, `BenignPositive` ou `FalsePositive`<br>
     **Para** priorizar a fila de triagem<br>
     **Objetivo** um modelo claramente melhor que o palpite da classe mais comum
 
     **Critérios de aceite:**
 
-    - [x] Comparar ao menos quatro algoritmos com a mesma validação (foram cinco, incluindo a referência)
-    - [x] Validar sem vazamento entre incidentes (`GroupKFold` por organização + incidente)
-    - [x] Superar a referência em F1 macro (0,796 contra 0,199)
-    - [x] Avaliar uma única vez no teste oficial, sem incidentes em comum com o treino
+    - [x] Comparar ao menos quatro algoritmos com a mesma validação (foram cinco, mais a referência)
+    - [x] Validar sem vazamento entre incidentes (uma linha por incidente e blocos de tempo)
+    - [x] Superar a referência em F1 macro (0,692 contra 0,219)
+    - [x] Escolher o modelo sem usar o teste oficial, que não tem incidentes nem alertas em comum com o treino
 
-    **Entrega:** `Tema05_GUIDE_Triagem`, seções 3 e 4, e as páginas
+    **Entrega:** notebooks `02`, `03` e `04-1`, e as páginas
     [Preparação](preparacao.md), [Modelagem](modelagem.md) e [Avaliação](avaliacao.md).
 
 ## 3. Proteger os ataques reais
@@ -63,11 +63,12 @@ reflete o que foi executado no Databricks.
 
     **Critérios de aceite:**
 
-    - [x] Medir o recall de `TruePositive` na validação e no teste (0,831 no teste)
+    - [x] Medir o recall de `TruePositive` no teste (0,729 com a classe prevista e 0,919 com a política de alarme)
     - [x] Mostrar a matriz de confusão em contagem e em proporção por classe real
-    - [ ] Registrar a conclusão sobre a célula "real `TruePositive` → previsto `FalsePositive`" (campo **Conclusão** do notebook ainda vazio)
+    - [x] Registrar a conclusão sobre a célula "real `TruePositive` → previsto `FalsePositive`" (5.235 ataques, 8,4%)
 
-    **Entrega:** `Tema05_GUIDE_Triagem`, seções 4.4 e 4.5.
+    **Entrega:** notebooks `04-1`, `05` e `06`, e a página [Avaliação](avaliacao.md), que também
+    confronta as cinco metas numéricas do projeto.
 
 ## 4. Descobrir perfis de alerta
 
@@ -92,20 +93,18 @@ reflete o que foi executado no Databricks.
 | Objetivo | Critérios de aceite | Concluídos | Observação |
 |:---|:-:|:-:|:---|
 | 1. Conhecer a base | 4 | 4 | — |
-| 2. Classificar o alerta | 4 | 4 | — |
-| 3. Proteger os TruePositive | 3 | 2 | Falta escrever a conclusão no notebook |
+| 2. Classificar o incidente | 4 | 4 | — |
+| 3. Proteger os TruePositive | 3 | 3 | — |
 | 4. Perfis não supervisionados | 3 | 0 | Planejado, não executado |
-| **Total** | **14** | **10** | |
+| **Total** | **14** | **11** | |
 
 ## Pendências
 
 | # | Pendência | Destrava |
 |:-:|:---|:---|
-| 1 | Preencher os campos **Conclusão:** do `Tema05_GUIDE_Triagem` | Texto final do relatório (objetivo 3) |
-| 2 | Rodar a validação com `FRACAO_INCIDENTES = 1.0` (hoje 0,3) | Comparação final dos modelos na base inteira |
-| 3 | Implementar a seção 5 (FP-Growth e K-Prototypes) | Objetivo 4 |
+| 1 | Executar a parte não supervisionada (FP-Growth e K-Prototypes) | Objetivo 4 |
+| 2 | Validar as metas numéricas com o SOC (no trabalho, com o professor) | Aceite do objetivo 3 |
 
 !!! info "Fonte"
-    Objetivos extraídos do cabeçalho do notebook `Tema05_GUIDE_Triagem` ("classificar cada
-    alerta como TruePositive, BenignPositive ou FalsePositive, protegendo principalmente os
-    TruePositive") e da sua seção 5.
+    Objetivos extraídos do cabeçalho do `Tema05_GUIDE_Triagem` e da sua seção 5. A unidade passou do
+    alerta para o incidente nos notebooks 02 a 06.
