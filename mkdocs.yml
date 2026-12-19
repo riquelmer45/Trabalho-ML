@@ -1,5 +1,5 @@
 site_name: Tema 05 · Triagem de incidentes no SOC (Microsoft GUIDE)
-site_description: Documentação do trabalho de Machine Learning executado no Databricks, seguindo o CRISP-DM
+site_description: Documentação do trabalho de Machine Learning sobre a base Microsoft GUIDE, seguindo o CRISP-DM
 repo_url: https://github.com/riquelmer45/Trabalho-ML
 repo_name: riquelmer45/Trabalho-ML
 
@@ -17,6 +17,7 @@ nav:
   - Modelagem dos dados: modelagem.md
   - Avaliação dos resultados: avaliacao.md
   - Implementação: implementacao.md
+  - Abordagem por alerta: abordagem-por-alerta.md
   - Status do projeto: status.md
 
 plugins:

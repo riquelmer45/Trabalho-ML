@@ -44,7 +44,8 @@ resultado. O conhecimento de domínio vem da documentação da base GUIDE.
 
 | Recurso | Uso |
 |:---|:---|
-| Databricks Free Edition | Workspace, notebooks e computação serverless |
+| Computador local | Execução dos notebooks 00 a 06, com os dados em `data/` |
+| Databricks Free Edition | Primeira versão dos notebooks e `Tema05_GUIDE_Triagem` |
 | Unity Catalog | Catálogo `mltrabalho`, volume `raw.databaseraw` com os CSV e as saídas |
 
 #### Recursos financeiros
@@ -59,43 +60,45 @@ no pandas.
 
 - Reduzir o tempo de triagem, separando automaticamente o que é provável ataque.
 - Não descartar ataques reais como alarme falso.
-- Entender que características de um alerta indicam cada grau.
+- Entender que características de um incidente indicam cada grau.
 
 #### Requisitos funcionais
 
-- Classificar cada alerta em `TruePositive`, `BenignPositive` ou `FalsePositive`.
+- Classificar cada incidente em `TruePositive`, `BenignPositive` ou `FalsePositive`.
 - Medir o desempenho por classe, com destaque para o recall de `TruePositive`.
-- Avaliar em dados nunca vistos (teste oficial), sem incidentes em comum com o treino.
+- Avaliar em dados nunca vistos (teste oficial), sem incidentes nem alertas em comum com o treino.
+- Entregar uma fila priorizada, com um corte que mantenha pelo menos 90% dos ataques.
 
 #### Requisitos técnicos
 
 |Ferramenta            | Descrição                            |
 |:---------------------|:--------------------------------     |
 |:simple-databricks: Databricks|Notebooks Python com computação serverless e dados no Unity Catalog.|
-|:material-bookshelf: Bibliotecas|pandas, numpy, scikit-learn, LightGBM, SciPy, Matplotlib, Seaborn, prince e circlify.|
+|:material-bookshelf: Bibliotecas|PySpark, pandas, numpy, scikit-learn, LightGBM, XGBoost, SciPy, Matplotlib, Seaborn, prince e circlify.|
 |:simple-materialformkdocs: MkDocs|Esta documentação, a partir do repositório-modelo da disciplina.|
 
 #### Requisitos de dados
 
-- `GUIDE_Train.csv` e `GUIDE_Test.csv` no volume `/Volumes/mltrabalho/raw/databaseraw/`.
+- `GUIDE_Train.csv` e `GUIDE_Test.csv` em `data/raw/` ou no volume
+  `/Volumes/mltrabalho/raw/databaseraw/`.
 - Rótulo `IncidentGrade` preenchido (99,46% das evidências do treino).
-- Chaves da hierarquia evidência → alerta → incidente → organização (`Id`, `AlertId`,
-  `IncidentId`, `OrgId`).
+- Chaves da hierarquia evidência → alerta (`AlertId`) → incidente (`OrgId` + `IncidentId`) →
+  organização (`OrgId`).
 
 ### Riscos
 
 | Risco | Como foi tratado |
 |:---|:---|
-| **Vazamento de dados** | Remoção de `ActionGrouped` e `ActionGranular` (preenchidas depois da triagem), validação agrupada por incidente e teste usado uma única vez |
-| **Rótulo inconsistente** | Verificação de em que nível o rótulo é estável; a unidade de análise passou a ser o alerta |
-| **Memória** | Leitura com `low_memory=False`, remoção de `train_raw` depois da agregação (`del` + `gc.collect()`) |
+| **Vazamento de dados** | Remoção de `ActionGrouped` e `ActionGranular` (preenchidas depois da triagem), retirada dos incidentes de treino com alertas do teste, validação pelo tempo e teste fora das escolhas |
+| **Rótulo inconsistente** | Conferência da chave: com `OrgId` + `IncidentId`, nenhum incidente tem rótulo conflitante |
+| **Memória** | Ajustes e agregação em PySpark; tipos explícitos na leitura com pandas |
 | **Identificadores tratados como números** | Lista explícita de IDs codificados, sempre nominais |
 
 ### Análise custo-benefício
 
-O custo é baixo (ferramentas gratuitas e horas da equipe). O benefício demonstrado é um modelo
-que reconhece 83% dos ataques reais do teste, com 94% de precisão quando aponta um ataque. Em
-um SOC, isso permitiria colocar no topo da fila os alertas mais prováveis de serem ameaças.
+O custo é baixo (ferramentas gratuitas e horas da equipe). No teste, a política de alarme tira
+**47,8% dos incidentes** da fila do analista e mantém nela **91,9% dos ataques**. O custo são os
+8,1% de ataques que vão para a fila de baixa prioridade.
 
 ## Mineração de dados
 
@@ -104,9 +107,13 @@ referência que sempre prevê a classe mais comum, e **recall de `TruePositive`*
 
 **Plano executado:**
 
-1. `00-dicionario-dados-ajustado`: descrever as 45 colunas.
+1. `00-dicionario-dados-ajustado`: descrever as 45 colunas e conferir a chave do incidente.
 2. `01-analise-exploratoria-ajustado`: análise exploratória completa.
-3. `Tema05_GUIDE_Triagem`, seções 1 e 2: alvo, hierarquia do rótulo e investigação dos nulos.
-4. `Tema05_GUIDE_Triagem`, seção 3: limpeza e agregação por alerta.
-5. `Tema05_GUIDE_Triagem`, seção 4: cinco modelos, validação agrupada e avaliação no teste.
-6. `Tema05_GUIDE_Triagem`, seção 5: parte não supervisionada (planejada).
+3. `02_ajustes_dados_Ajustado`: tratar treino e teste e marcar os alertas em comum.
+4. `03_preparacao_Ajustado`: uma linha por incidente, blocos de tempo e escalonamento.
+5. `04-1-modelagem-classificacao`: cinco modelos, validação pelo tempo e teste.
+6. `05-avaliacao`: incerteza, política de alarme e confronto com as metas.
+7. `06-implantacao`: serviço, fila do analista e monitoramento, em simulação.
+
+Além deles, o `Tema05_GUIDE_Triagem` testou a classificação por alerta (ver
+[Abordagem por alerta](abordagem-por-alerta.md)). A parte não supervisionada segue planejada.

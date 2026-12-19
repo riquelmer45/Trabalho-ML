@@ -7,9 +7,9 @@ incidente precisa ser triado por um analista, que decide se ele é uma **ameaça
 caro.
 
 Este trabalho da disciplina de Machine Learning usa a base pública **Microsoft GUIDE** para
-treinar modelos que classificam cada alerta nessas três classes, **protegendo principalmente
-os `TruePositive`**. Todo o processamento foi feito no **Databricks**, seguindo a metodologia
-**CRISP-DM**.
+treinar modelos que classificam cada incidente nessas três classes, **protegendo principalmente
+os `TruePositive`**, seguindo a metodologia **CRISP-DM**. Os notebooks são feitos para rodar no
+computador local e no **Databricks**.
 
 ## Objetivos e resultados-chave
 
@@ -18,73 +18,75 @@ os `TruePositive`**. Todo o processamento foi feito no **Databricks**, seguindo 
     - Verificar em que nível o rótulo é consistente (evidência, alerta ou incidente).
     - Investigar os nulos e os valores "placeholder" nas colunas de ID.
     - Fazer as análises univariada, bivariada, multivariada, de outliers e de correlação.
-- **Classificar o grau de cada alerta**
-    - Agregar as evidências em uma linha por alerta, sem vazamento de dados.
-    - Comparar cinco modelos com validação cruzada agrupada por incidente (`GroupKFold`).
-    - Superar o modelo de referência (classe majoritária) em F1 macro.
+- **Classificar o grau de cada incidente**
+    - Agregar as evidências em uma linha por incidente, sem vazamento de dados.
+    - Comparar cinco modelos com validação que respeita o tempo.
+    - Superar a referência (classe majoritária) em F1 macro.
 - **Proteger os ataques reais**
     - Medir o recall de `TruePositive` e analisar o erro "ataque real previsto como alarme
       falso".
+    - Definir uma política de alarme que mantenha pelo menos 90% dos ataques na fila do analista.
 
 ### Resultado
 
-| Modelo | F1 macro (validação) |
+| Modelo | F1 macro (validação pelo tempo) |
 |:---|:-:|
-| **Random Forest** | **0,783** |
-| LightGBM | 0,778 |
-| Regressão Logística | 0,738 |
-| Naive Bayes categórico | 0,719 |
-| Referência (classe majoritária) | 0,199 |
+| XGBoost | 0,680 ± 0,025 |
+| **LightGBM** (escolhido) | **0,680 ± 0,027** |
+| Random Forest | 0,680 ± 0,031 |
+| Regressão Logística | 0,638 ± 0,025 |
+| Naive Bayes categórico | 0,549 ± 0,031 |
 
-O Random Forest, avaliado no teste oficial (637.320 alertas), chegou a **F1 macro de 0,796**,
-**recall de `TruePositive` de 0,831** e **precisão de `TruePositive` de 0,943**.
+Os três primeiros empatam, e o LightGBM é o mais rápido deles. No teste oficial (303.220
+incidentes), chegou a **F1 macro de 0,692** (a referência faz 0,219). Com a política de alarme,
+**47,8% dos incidentes saem da fila** do analista e **91,9% dos ataques** continuam nela.
+
+Uma primeira modelagem, por **alerta**, chegou a F1 macro de 0,796, mas não é comparável: cerca de
+40% dos alertas do teste também estão no treino. Ela está em
+[`docs/abordagem-por-alerta.md`](docs/abordagem-por-alerta.md).
 
 ## Dados
 
 | Item | Valor |
 |:---|:---|
 | Base | Microsoft GUIDE (`GUIDE_Train.csv` e `GUIDE_Test.csv`) |
-| Treino | 9.516.837 evidências, 1.265.644 alertas, 466.151 incidentes, 5.769 organizações |
+| Treino | 9.516.837 evidências, 1.265.644 alertas, 730.778 incidentes, 5.769 organizações |
 | Período | 20/11/2023 a 17/06/2024 |
 | Alvo | `IncidentGrade`: `TruePositive`, `BenignPositive`, `FalsePositive` |
-| Local no Databricks | `/Volumes/mltrabalho/raw/databaseraw/` |
+| Local | `data/raw/` ou, no Databricks, `/Volumes/mltrabalho/raw/databaseraw/` |
 
 Os arquivos de dados (3,3 GB) não ficam no repositório.
 
 ## Conteúdo
 
-Os notebooks estão no workspace do Databricks, na pasta `ML Trabalho`:
+Os notebooks estão em [`notebooks/`](notebooks/):
 
 | Notebook | O que faz |
 |:---|:---|
-| `00-dicionario-dados-ajustado` | Dicionário das 45 colunas; grava `dicionario.csv` e `escala.csv` no volume |
-| `01-analise-exploratoria-ajustado` | Análise exploratória completa; grava mais de 200 figuras e tabelas em `eda/` e gera 10 insights |
-| `Tema05_GUIDE_Triagem` | Notebook principal: investigação dos nulos, limpeza, agregação por alerta, cinco modelos, validação agrupada e avaliação no teste |
-| `2-ajustes-dados-ajustado` | Adaptação do notebook de ajustes do template, em andamento |
+| `00-dicionario-dados-ajustado` | Dicionário das 45 colunas e conferência da chave do incidente |
+| `01-analise-exploratoria-ajustado` | Análise exploratória completa, com 13 insights |
+| `02_ajustes_dados_Ajustado` | Tratamento do treino e do teste e verificação de vazamento |
+| `03_preparacao_Ajustado` | Uma linha por incidente, blocos de tempo e escalonamento |
+| `04-1-modelagem-classificacao` | Cinco modelos, validação pelo tempo e teste |
+| `05-avaliacao` | Intervalos de confiança, política de alarme e metas |
+| `06-implantacao` | Serviço, fila do analista e monitoramento, em simulação |
+
+O `Tema05_GUIDE_Triagem`, da abordagem por alerta, está só no workspace do Databricks, na pasta
+`ML Trabalho`.
 
 A documentação completa, com uma página por fase do CRISP-DM, está em [`docs/`](docs/) e em
 PDF em [`reports/documentacao.pdf`](reports/documentacao.pdf).
 
 ## Utilização
 
-### Rodar o trabalho (Databricks)
+### Rodar o trabalho
 
-1. Crie uma conta no [Databricks Free Edition](https://www.databricks.com/learn/free-edition).
-2. Crie o catálogo, o schema e o volume:
+1. Baixe a base GUIDE e coloque `GUIDE_Train.csv` e `GUIDE_Test.csv` em `data/raw/` ou, no
+   Databricks, no volume `mltrabalho.raw.databaseraw`.
+2. Execute os notebooks de 00 a 06, em ordem. Eles reconhecem o ambiente e ajustam os caminhos.
 
-    ```sql
-    CREATE CATALOG IF NOT EXISTS mltrabalho;
-    CREATE SCHEMA  IF NOT EXISTS mltrabalho.raw;
-    CREATE VOLUME  IF NOT EXISTS mltrabalho.raw.databaseraw;
-    ```
-
-3. Envie `GUIDE_Train.csv` e `GUIDE_Test.csv` para o volume `mltrabalho.raw.databaseraw`.
-4. Importe os notebooks e rode, nesta ordem, com computação **Serverless**:
-   `00-dicionario-dados-ajustado` → `01-analise-exploratoria-ajustado` →
-   `Tema05_GUIDE_Triagem`.
-
-As bibliotecas que faltam (`lightgbm`, `prince`, `circlify`) são instaladas pelos próprios
-notebooks com `%pip install`.
+As dependências e o passo a passo de cada ambiente estão em
+[`docs/preparacao-ambiente.md`](docs/preparacao-ambiente.md).
 
 ### Ver a documentação (computador local)
 
@@ -120,8 +122,9 @@ O passo a passo completo, com a geração do PDF, está em
 │   └── imagens/            # Figuras usadas nas páginas
 ├── reports/
 │   └── documentacao.pdf    # Documentação completa em PDF
-├── data/, models/,         # Pastas do template da disciplina, não usadas:
-│   notebooks/, src/,       # o processamento acontece no Databricks
+├── notebooks/              # Notebooks 00 a 06
+├── data/                   # Dados brutos e processados (fora do repositório)
+├── models/, src/,          # Pastas do template da disciplina, não usadas
 │   tests/, tasks.py
 ├── mkdocs.yml              # Configuração do site de documentação
 ├── pyproject.toml          # Dependências (grupo "docs" para a documentação)

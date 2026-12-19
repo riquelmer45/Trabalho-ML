@@ -1,94 +1,141 @@
 # Preparação dos dados
 
-Esta página descreve **o que foi feito com os dados** entre a origem e os modelos. Toda a
-preparação está na seção 3 do `Tema05_GUIDE_Triagem`. Os notebooks `02-ajustes-dados` e
-`03-preparacao` do template **não** foram usados (ver [Ambiente no Databricks](ambiente-databricks.md)).
+Esta página descreve **o que foi feito com os dados** entre a origem e o modelo, nos notebooks
+`02_ajustes_dados_Ajustado` e `03_preparacao_Ajustado`. A preparação da primeira abordagem, por
+alerta, está em [Abordagem por alerta](abordagem-por-alerta.md).
 
 ## Arquitetura
 
 ```mermaid
 flowchart TD
-    A["GUIDE_Train.csv / GUIDE_Test.csv<br/>volume databaseraw (imutável)"] -->|"pd.read_csv"| B
-    B["train_raw / test_raw<br/>uma linha por evidência"] -->|"limpar()"| C
-    C["evidências rotuladas e limpas"] -->|"agregar() + add_tecnicas()"| D
-    D["alertas_train / alertas_test<br/>uma linha por alerta, 97 colunas"]
+    A["GUIDE_Train.csv / GUIDE_Test.csv<br/>somente leitura"] -->|"notebook 02"| B
+    B["guide_train_tratado / guide_test_tratado<br/>uma linha por evidência"] -->|"notebook 03: agregação"| C
+    C["incidentes.parquet<br/>uma linha por incidente, em unidades de negócio"] -->|"notebook 03: escala e codificação"| D
+    D["incidentes_preparado.parquet<br/>176 atributos entre 0 e 1"]
 ```
 
-| Camada | Onde fica | Papel |
+Os dados brutos são **somente leitura**. Tudo o que é gerado vai para a pasta de saída:
+`data/processed/` no computador local ou `/Volumes/mltrabalho/processed/databaseprocessed` no
+Databricks.
+
+## Ajustes (notebook 02)
+
+Treino e teste recebem **as mesmas regras**:
+
+| Verificação | Resultado | Decisão |
 |:---|:---|:---|
-| Bruta | `/Volumes/mltrabalho/raw/databaseraw/*.csv` | Cópia imutável da origem; toda execução parte dela |
-| Evidência limpa | Memória (`limpar`) | Linhas rotuladas, colunas removidas, ausências declaradas |
-| Alerta | Memória (`alertas_train`, `alertas_test`) | Uma linha por alerta, entrada dos modelos |
+| Estrutura | 45 colunas em comum; o teste tem ainda `Usage` | Mesmo esquema para os dois |
+| Espaços extras | Nenhum nas oito colunas categóricas verificadas | Nada a corrigir |
+| Chave do incidente | `OrgId` + `IncidentId` (igual a `Id`): 730.778 incidentes, nenhum com rótulo conflitante | É a chave do projeto |
+| Código reservado | 24 colunas usam o maior código para "não informado" | Vira nulo |
+| Textos `DomainPII_...` | Resíduo da anonimização em `AntispamDirection` e `LastVerdict` | Vira nulo |
+| Linhas idênticas | 22.559 repetições no treino e 104 no teste | Agrupadas; a frequência fica em `n_registros` |
+| Nulos | Ausência estrutural | Não são imputados |
 
-!!! note "Nada é gravado em disco"
-    A base tratada só existe durante a execução. Reexecutar o notebook recria tudo a partir dos
-    CSV, então a preparação é idempotente. Os schemas `bronze`, `silver` e `gold` do catálogo
-    estão vazios.
+### Alertas em comum entre treino e teste
 
-## Regras de limpeza
+Não há linha nem incidente repetido entre os dois arquivos, mas **257.060 alertas aparecem em
+ambos**, em incidentes diferentes, e quase sempre com o mesmo rótulo (100%, arredondado). Com eles
+no treino, o modelo poderia reconhecer o alerta em vez de aprender o padrão.
 
-Decisões da seção 3 do notebook, implementadas na função `limpar`:
+**Regra:** o teste não muda. Os **103.881** incidentes de treino que compartilham algum alerta com
+o teste são marcados no notebook 02 (`alerta_no_teste`) e retirados no 03.
 
-| # | Regra | Motivo |
-|:-:|:---|:---|
-| 1 | Remover linhas sem `IncidentGrade` | Sem rótulo, a linha não treina nem avalia |
-| 2 | Remover `ActionGrouped` e `ActionGranular` | **Vazamento**: são preenchidas depois da triagem |
-| 3 | Remover `ResourceType`, `EmailClusterId`, `AntispamDirection` e `Roles` | Quase vazias (mais de 97% de nulos) |
-| 4 | `ThreatFamily` vira a flag `tem_threat_family` | Quase vazia, mas a presença pode indicar ataque |
-| 5 | `SuspicionLevel` e `LastVerdict` vazios viram `Nenhum` | O vazio significa "não avaliado" |
-| 6 | Manter `MitreTechniques` | Base das técnicas mais frequentes; o nulo significa "nenhuma técnica" |
-| 7 | Tratar o valor dominante de cada ID como ausente | É um placeholder de "não se aplica" (ver [Entendimento dos dados](entendimento-dados.md)) |
+## O que entra no treino e no teste
 
-## Agregação por alerta
+| Grupo do treino original | Incidentes | Evidências | Destino |
+|:---|--:|--:|:---|
+| Com rótulo e sem alerta no teste | 603.304 | 4.822.334 | **fica no treino** |
+| Com rótulo e com alerta no teste | 103.804 | 4.643.163 | sai |
+| Sem rótulo | 23.593 | 51.225 | sai |
+| Sem rótulo e com alerta no teste | 77 | 115 | sai |
 
-A função `agregar` transforma as evidências em **uma linha por alerta**, porque o rótulo é
-consistente no alerta (99,84%) e não no incidente.
+O teste mantém os **303.220 incidentes** (4.147.992 evidências).
 
-| Grupo de variáveis | Como é calculado |
+!!! warning "O custo de evitar o vazamento"
+    Os incidentes retirados por compartilhar alertas são os maiores: 44,73 evidências por
+    incidente, contra 7,99 nos que ficam. O treino tem, então, menos incidentes grandes do que o
+    teste.
+
+## Uma linha por incidente
+
+| Grupo | Colunas |
 |:---|:---|
-| Identificação | `OrgId`, `IncidentId`, `Category`, `DetectorId`, `AlertTitle`, `MitreTechniques` (primeiro valor) e `Timestamp` (o menor) |
-| Rótulo | `IncidentGrade` do **pior caso** no alerta (TP > BP > FP), para resolver os 0,16% conflitantes |
-| Volume | `n_evidencias`, `n_tipos_entidade` |
-| Suspeita | `susp_max` (Nenhum = 0, Suspicious = 1, Incriminated = 2), `threat_family` |
-| Entidades reais | `n_IpAddress`, `n_AccountName`, `n_DeviceId`, `n_Url`, `n_FileName`, `n_Sha256`: contagem de evidências com valor real, sem o placeholder |
-| Composição | Contagens por `EntityType` (`ent_*`), por `EvidenceRole` (`role_*`) e por `LastVerdict` (`verdict_*`) |
-| Tempo | `hora`, `dia_semana` |
-| Contexto do incidente | `ordem_no_incidente`, `seg_desde_anterior`, `primeiro_alerta`, calculados **só com alertas anteriores**, sem olhar o futuro |
-| Técnicas | `n_tecnicas` e uma coluna `tec_*` para cada uma das 30 técnicas MITRE mais frequentes no treino |
-| Grupo | `grupo` = `OrgId` + `IncidentId`, usado na validação |
+| Volume | `n_evidencias`, `n_alertas`, `n_detectores`, `n_titulos` |
+| Composição | `evid_<entidade>`, `alertas_<categoria>`, `evid_impactadas` |
+| Entidades distintas | `n_contas`, `n_ips`, `n_dispositivos`, `n_arquivos`, `n_urls`, `n_mensagens`, `n_paises` |
+| Veredito, malware e e-mail | `veredito_<valor>`, `evid_com_malware`, `email_<direção>` |
+| Técnicas MITRE | `n_tecnicas` e a presença de cada uma das 25 técnicas escolhidas no treino |
+| Diversidade e ritmo | `entropia_entidades`, `duracao_s`, `intervalo_medio_alertas_s` |
+| Suspeita | `nivel_suspeita` (ausente < Suspicious < Incriminated) |
+| Contexto | categoria, detector e título do primeiro alerta, `familia_so` |
+| Tempo | `hora`, como seno e cosseno; `dia_semana` fica só para consulta |
+
+- **`ActionGrouped` e `ActionGranular` ficam fora:** são ações de resposta, posteriores à triagem.
+- **Identificadores anônimos nunca entram como número:** viram contagem de valores distintos.
+- **`OrgId` fica fora dos atributos**, para o modelo não decorar a empresa.
+
+O resultado, `incidentes.parquet`, tem **906.524 incidentes e 104 colunas**.
+
+| Classe | Treino | % | Teste | % |
+|:---|--:|--:|--:|--:|
+| `FalsePositive` | 188.950 | 31,3 | 92.465 | 30,5 |
+| `BenignPositive` | 299.142 | 49,6 | 148.215 | 48,9 |
+| `TruePositive` | 115.212 | 19,1 | 62.540 | 20,6 |
+
+## Blocos de tempo para a validação
+
+O treino é dividido em cinco blocos de dias seguidos (`grupo_validacao`), para validar sempre no
+futuro:
+
+| Bloco | Início | Fim | Incidentes | % `TruePositive` |
+|:-:|:---|:---|--:|--:|
+| 1 | 20/11/2023 | 04/06/2024 | 114.028 | 19,9 |
+| 2 | 05/06/2024 | 07/06/2024 | 145.076 | 19,5 |
+| 3 | 08/06/2024 | 10/06/2024 | 96.109 | 22,3 |
+| 4 | 11/06/2024 | 12/06/2024 | 106.394 | 17,9 |
+| 5 | 13/06/2024 | 17/06/2024 | 141.697 | 16,8 |
+
+O primeiro bloco é longo porque 98,3% dos incidentes começam em junho de 2024.
+
+## Escalonamento e codificação
+
+Os parâmetros são aprendidos **só no treino**; o teste apenas recebe a transformação.
+
+| Grupo | Passos | Motivo |
+|:---|:---|:---|
+| Discretas e contínuas de cauda longa | `log1p` → `MinMaxScaler` | A maioria dos incidentes é pequena e alguns têm milhares de evidências |
+| Entropia e hora (seno e cosseno) | `MinMaxScaler` | Já variam em uma faixa curta |
+| Ordinal | `OrdinalEncoder` → `MinMaxScaler` | Preserva a ordem |
+| Nominais | `OneHotEncoder` com até 30 categorias | Detector e título têm milhares de códigos |
+
+São **95 colunas de entrada**, que viram **176 atributos**. No teste, 214 incidentes têm algum
+atributo acima do máximo do treino. Eles não são cortados: o tamanho fora do comum é informação.
 
 ## Conferências
 
-- **Ordinais mapeadas:** a seção 3.2 confere que todos os valores de `SuspicionLevel`
-  (Suspicious, Incriminated e vazio) têm posição em `ORD_SUSP`. Resultado: nenhum valor ficou
-  sem ordem.
-- **Escala do alvo:** o `00-dicionario-dados-ajustado` confere que todo valor de `IncidentGrade` está
-  em `escala.csv`.
-- **Tamanho após a agregação:** o treino ficou com **1.248.789 alertas × 97 colunas**, com
-  distribuição de 43,1% TP, 36,7% BP e 20,2% FP.
-- **Treino e teste separados:** o teste é preparado com os mesmos placeholders e as mesmas 30
-  técnicas aprendidos no treino, e as colunas são alinhadas às do treino. Resultado: **637.320
-  alertas** no teste e **nenhum incidente em comum** com o treino.
+- A soma de `n_registros` e a de `n_evidencias` reproduzem o total de evidências de cada conjunto.
+- Cada incidente aparece uma única vez, em um único conjunto.
+- As contagens por entidade somam `n_evidencias`, e as por categoria somam `n_alertas`.
+- Todo incidente tem rótulo, e não há célula vazia.
+- Sem os incidentes marcados, nenhum alerta do treino existe no teste.
 
-## Variáveis do modelo
+## Saídas
 
-Seção 3.5 do notebook:
+| Arquivo (pasta de saída) | Conteúdo |
+|:---|:---|
+| `guide_train_tratado/`, `guide_test_tratado/` | Evidências tratadas, em Parquet |
+| `incidentes.parquet` | Um incidente por linha, em unidades de negócio |
+| `dicionario_incidentes.csv` | Descrição, tipo e papel de cada coluna |
+| `incidentes_preparado.parquet` | Chaves, bloco de validação, atributos escalonados e alvo |
+| `preprocessador_incidentes.joblib` | Transformações ajustadas no treino |
+| `preparacao_listas.json` | Entidades, categorias e técnicas escolhidas no treino |
 
-- **Fora do modelo:** `OrgId`, `IncidentId`, `grupo`, `Timestamp`, `MitreTechniques` (já
-  representada pelas colunas `tec_*`), `grade_ord` e `IncidentGrade`.
-- **Categóricas (3):** `Category`, `DetectorId` e `AlertTitle`. O `OrgId` fica de fora
-  (`USAR_ORGID = False`) para o modelo não decorar o "jeito" de cada organização.
-- **Numéricas (87):** todas as demais colunas agregadas.
+## Limitações
 
-## Tratamento de outliers
-
-Os valores extremos são **legítimos**: alertas com milhares de evidências são rajadas reais (a
-razão variância/média de evidências por alerta é 98). Eles são mantidos. Os modelos de árvore
-não são sensíveis à escala, a Regressão Logística recebe as numéricas padronizadas e o Naive
-Bayes as recebe discretizadas em quantis.
-
-## Reprodução
-
-Execute as seções 0 a 3 do `Tema05_GUIDE_Triagem`. A limpeza cria uma cópia filtrada da base,
-então por alguns segundos há duas versões na memória. Se o Databricks ficar sem memória nesse
-ponto, é preciso usar uma computação com mais RAM.
+- O teste oficial cobre o mesmo período do treino. Quem estima o comportamento no futuro é a
+  validação por blocos.
+- Há organizações presentes no treino e no teste: o resultado vale para empresas parecidas com as
+  que o modelo já viu.
+- 4.651 alertas aparecem em mais de um bloco (0,6% dos incidentes do treino), o que pode deixar a
+  validação um pouco otimista.

@@ -6,12 +6,12 @@ os dados, como montar o Databricks e como gerar esta documentação no computado
 !!! info "Onde cada parte roda"
     | Parte | Onde roda | Como |
     |:---|:---|:---|
-    | Notebooks do trabalho (dicionário, EDA, modelos) | **Databricks** | Botão **Run all** em cada notebook |
+    | Notebooks 00 a 06 | **Computador local** ou **Databricks** | Executar em ordem |
+    | `Tema05_GUIDE_Triagem` | **Databricks** | Botão **Run all** |
     | Esta documentação (site e PDF) | **Computador local** | `uv run --only-group docs mkdocs ...` |
 
-    O código de Machine Learning **não** roda com `uv run python arquivo.py`: ele está nos
-    notebooks do Databricks, e não em arquivos `.py` do repositório. O `uv` só é usado aqui
-    para a documentação.
+    Os notebooks 00 a 06 reconhecem onde estão rodando e ajustam os caminhos. A execução registrada
+    nesta documentação foi a do computador local.
 
 ## O que é preciso
 
@@ -21,6 +21,7 @@ os dados, como montar o Databricks e como gerar esta documentação no computado
 | Base Microsoft GUIDE | Dados do trabalho | <https://www.kaggle.com/datasets/Microsoft/microsoft-security-incident-predictiongit> |
 | Git | Baixar o repositório | <https://git-scm.com/downloads> |
 | uv | Ambiente Python da documentação | <https://docs.astral.sh/uv/getting-started/installation/> |
+| Java (só para rodar local) | O Spark dos notebooks 02 e 03 | <https://adoptium.net/> |
 | Google Chrome (opcional) | Gerar o PDF da documentação | <https://www.google.com/chrome/> |
 
 ## Parte 1: Databricks
@@ -62,15 +63,10 @@ Esses caminhos estão fixos nos notebooks (`CAMINHO_TREINO` e `CAMINHO_TESTE` no
 
 ### 4. Importar os notebooks
 
-**Workspace** → pasta de destino → **⋮** → **Import**, e importe:
+**Workspace** → pasta de destino → **⋮** → **Import**, e importe os notebooks da pasta `notebooks/`
+do repositório.
 
-- `00-dicionario-dados-ajustado`
-- `01-analise-exploratoria-ajustado`
-- `Tema05_GUIDE_Triagem`
-
-Use as versões da raiz da pasta `ML Trabalho` (com sufixo `-ajustado`), que são as mais recentes.
-
-<span style="color:red">**Os notebooks ainda não estão no repositório. Exporte-os do Databricks (⋮ → Export → IPython Notebook) e salve em `notebooks/` para que outra pessoa consiga importar.**</span>
+<span style="color:red">**O `Tema05_GUIDE_Triagem` ainda não está no repositório. Exporte-o do Databricks (⋮ → Export → IPython Notebook) e salve em `notebooks/`.**</span>
 
 ### 5. Computação
 
@@ -84,6 +80,9 @@ célula:
 # 01-analise-exploratoria
 %pip install prince circlify seaborn
 
+# 04-1, 05 e 06
+%pip install lightgbm xgboost
+
 # Tema05_GUIDE_Triagem
 %pip install lightgbm seaborn
 ```
@@ -92,18 +91,38 @@ pandas, numpy, matplotlib, scipy e scikit-learn já vêm instalados.
 
 ### 6. Ordem de execução
 
-| # | Notebook | Gera | Tempo aproximado |
-|:-:|:---|:---|:---|
-| 1 | `00-dicionario-dados-ajustado` | `dicionario.csv`, `escala.csv` no volume | alguns minutos |
-| 2 | `01-analise-exploratoria-ajustado` | `eda/figuras/` e `eda/tabelas/` no volume | dezenas de minutos |
-| 3 | `Tema05_GUIDE_Triagem` | Modelos e métricas (em memória) | cerca de 25 minutos |
+| # | Notebook | Gera |
+|:-:|:---|:---|
+| 1 | `00-dicionario-dados-ajustado` | `dicionario.csv`, `escala.csv` |
+| 2 | `01-analise-exploratoria-ajustado` | `eda/figuras/` e `eda/tabelas/` |
+| 3 | `02_ajustes_dados_Ajustado` | `guide_train_tratado/` e `guide_test_tratado/` |
+| 4 | `03_preparacao_Ajustado` | `incidentes_preparado.parquet` e o pré-processador |
+| 5 | `04-1-modelagem-classificacao` | Modelo e métricas em `modelos/` |
+| 6 | `05-avaliacao` | `modelos/politica_alarme.json` |
+| 7 | `06-implantacao` | Exemplo de entrada e saída em `implantacao/` |
 
-O `01` depende dos arquivos gerados pelo `00`. O `Tema05_GUIDE_Triagem` só depende dos CSV.
+Execute em ordem: cada etapa usa arquivos gerados pelas anteriores. Os notebooks 04-1 e 05 têm a
+opção `RAPIDO = True`, que usa 5% do treino para conferir se tudo funciona. O `Tema05_GUIDE_Triagem`
+só depende dos CSV.
 
 !!! warning "Memória"
     O treino ocupa cerca de 3,4 GB no pandas, e a limpeza cria uma cópia temporária. Se o
     notebook travar por falta de memória, reinicie o ambiente (**Connect** → *Reset*) e rode
     de novo a partir da seção 0.
+
+### Rodar os notebooks no computador local
+
+1. Coloque os CSV da base em `data/raw/`.
+2. Instale o Java e as bibliotecas. `pyspark`, `pyarrow`, `lightgbm` e `xgboost` ainda não estão no
+   `pyproject.toml`:
+
+    ```powershell
+    uv sync
+    uv pip install pyspark pyarrow lightgbm xgboost
+    ```
+
+3. Abra o Jupyter **a partir da pasta `notebooks/`** e execute de 00 a 06. As saídas vão para
+   `data/processed/`.
 
 ## Parte 2: Documentação no computador
 
@@ -162,6 +181,8 @@ PDF*.
 
 ```
 Trabalho-ML/
+├── notebooks/       notebooks 00 a 06
+├── data/            dados brutos e processados (não vão para o repositório)
 ├── docs/            páginas desta documentação (Markdown)
 │   └── imagens/     figuras usadas nas páginas
 ├── mkdocs.yml       configuração do site (título, menu, tema)
@@ -170,6 +191,5 @@ Trabalho-ML/
 └── reports/         PDF gerado
 ```
 
-As pastas `src/`, `tests/`, `data/`, `models/` e o arquivo `tasks.py` vêm do modelo da
-disciplina e não são usados neste trabalho, porque todo o processamento acontece no
-Databricks.
+As pastas `src/`, `tests/`, `models/` e o arquivo `tasks.py` vêm do modelo da disciplina e não são
+usados neste trabalho.

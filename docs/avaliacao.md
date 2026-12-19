@@ -1,99 +1,135 @@
 # Avaliação dos resultados
 
-Enquanto a avaliação feita em [Modelagem dos dados](modelagem.md) é **técnica**, esta página
-olha para o **projeto como um todo**: os resultados atendem aos objetivos, o processo foi
-conduzido corretamente, e o que fazer em seguida.
+Enquanto a [Modelagem](modelagem.md) compara algoritmos, esta página olha para o **projeto**: o
+resultado serve ao SOC? Os números vêm do notebook `05-avaliacao`.
 
 ## Resultado no teste oficial
 
-Seção 4.4 do `Tema05_GUIDE_Triagem`. O **Random Forest** foi treinado nos 1.248.789 alertas
-de treino e avaliado **uma única vez** nos 637.320 alertas de `GUIDE_Test.csv`.
+LightGBM, 303.220 incidentes. O intervalo de 95% vem de 300 sorteios de **organizações** inteiras
+(4.400 no teste), porque incidentes da mesma organização se parecem.
 
-| Métrica | Valor |
-|:---|--:|
-| **F1 macro** | **0,796** |
-| **Recall `TruePositive`** | **0,831** |
-| Acurácia | 0,817 |
+| Métrica | Teste | Intervalo de 95% |
+|:---|--:|:-:|
+| **F1 macro** | **0,692** | 0,648 a 0,722 |
+| Acurácia balanceada | 0,708 | 0,663 a 0,738 |
+| **Recall de `TruePositive`** | **0,729** | 0,665 a 0,787 |
+| Precisão de `TruePositive` | 0,487 | 0,404 a 0,559 |
 
-| Classe | Precisão | Recall | F1 | Alertas no teste |
+| Classe | Precisão | Recall | F1 | Incidentes |
 |:---|--:|--:|--:|--:|
-| `FalsePositive` | 0,706 | 0,722 | 0,714 | 120.641 |
-| `BenignPositive` | 0,740 | 0,851 | 0,792 | 218.759 |
-| `TruePositive` | 0,943 | 0,831 | 0,884 | 297.920 |
-| Média macro | 0,796 | 0,801 | 0,796 | 637.320 |
-| Média ponderada | 0,829 | 0,817 | 0,820 | 637.320 |
+| `FalsePositive` | 0,801 | 0,698 | 0,746 | 92.465 |
+| `BenignPositive` | 0,802 | 0,699 | 0,747 | 148.215 |
+| `TruePositive` | 0,487 | 0,729 | 0,584 | 62.540 |
 
-**Leitura:**
+### Matriz de confusão
 
-- O F1 macro do teste (0,796) ficou próximo ao da validação (0,783). O modelo generaliza para
-  incidentes que não viu.
-- **`TruePositive` é a classe mais bem resolvida:** quando o modelo diz que é ataque, acerta
-  94,3% das vezes, e reconhece 83,1% dos ataques reais. Cerca de 16,9% dos ataques reais
-  (aproximadamente 50 mil alertas) são previstos como `BenignPositive` ou `FalsePositive`.
-- **`FalsePositive` é a classe mais difícil** (F1 0,714), confundida principalmente com
-  `BenignPositive`. As duas são "não ataque", e esse erro custa menos ao SOC.
+![Matriz de confusão do LightGBM no teste](imagens/resultados/matriz_confusao.png)
 
-!!! warning "A célula mais importante da matriz de confusão"
-    O notebook destaca a célula **real `TruePositive` → previsto `FalsePositive`**: ataques
-    reais descartados como alarme falso.
-    <span style="color:red">**Copie da matriz de confusão (seção 4.4) a contagem e a proporção dessa célula.**</span>
+**Conclusão sobre o erro mais caro:** **5.235 ataques reais (8,4%)** são previstos como
+`FalsePositive`. É o menor erro da linha dos ataques, mas não é desprezível: outros 11.726 (18,7%)
+vão para `BenignPositive`. Por isso a classe prevista não decide sozinha o que o analista vê. Quem
+decide é a política de alarme, abaixo.
+
+O ponto fraco é a **precisão de `TruePositive`**: pouco mais da metade do que o modelo chama de
+ataque não é. A maior confusão são 33.801 `BenignPositive` (22,8%) previstos como ataque, um erro
+que custa tempo do analista, e não segurança.
+
+## Política de alarme
+
+Em vez de usar a classe mais provável, a política define um **corte de P(`TruePositive`)**: acima
+dele, o incidente vai para a fila do analista; abaixo, para a fila de baixa prioridade. O corte,
+**0,231**, é o maior que mantém 90% dos ataques na fila. Ele foi escolhido em previsões fora da
+amostra do treino, sem olhar o teste.
+
+| | Treino (fora da amostra) | Teste |
+|:---|--:|--:|
+| Recall de ataques | 0,900 | **0,919** |
+| Incidentes fora da fila do analista | 50,0% | **47,8%** |
+| Precisão na fila | 34,1% | 36,3% |
+| Não ataques que saem da fila | 59,4% | 58,2% |
+
+![Política de alarme](imagens/resultados/politica_alarme.png)
+
+**Leitura:** o analista deixa de ver quase metade dos incidentes e ainda recebe 91,9% dos ataques.
+Os 8,1% restantes ficam na fila de baixa prioridade.
+
+### Quais ataques escapam
+
+| Categoria do primeiro alerta | Ataques | Escapes | % que escapa |
+|:---|--:|--:|--:|
+| `InitialAccess` | 28.850 | 2.768 | 9,6 |
+| `Exfiltration` | 2.261 | 714 | 31,6 |
+| `Discovery` | 287 | 76 | 26,5 |
+| `LateralMovement` | 89 | 49 | 55,1 |
+
+`InitialAccess` concentra 54,8% dos escapes por ser a categoria com mais ataques. Nas outras três,
+a **proporção** que escapa é alta. Mandar todas elas para o analista elevaria o recall só de 0,919
+para 0,933, com 41.016 incidentes a mais na fila. O caminho é melhorar o modelo nessas etapas.
+
+## Metas do projeto
+
+As metas foram fixadas no início do notebook 05, antes dos resultados. São uma **proposta da
+equipe**, ainda não validada com um SOC.
+
+| # | Critério | Meta | Resultado | Atendido |
+|:-:|:---|:-:|:-:|:-:|
+| 1 | F1 macro no teste | ≥ 0,60 | 0,692 | sim |
+| 2 | Recall de cada classe | ≥ 0,50 | 0,698 / 0,699 / 0,729 | sim |
+| 3 | Recall de `TruePositive` com a política | ≥ 0,90 | 0,919 | sim, com pouca folga |
+| 4 | Fila reduzida com a política | ≥ 30% | 47,8% | sim |
+| 5 | Estabilidade: teste dentro da validação ± 2 desvios | 0,625 a 0,735 | 0,692 | sim |
 
 ## Confronto com os critérios de aceite
 
 | Objetivo | Critério de aceite | Situação | Evidência |
 |:-:|:---|:---|:---|
-| 1 | Descrever as 45 colunas | atendido | `00-dicionario-dados-ajustado`, `dicionario.csv` |
-| 1 | Distribuição do alvo e consistência do rótulo | atendido | `Tema05_GUIDE_Triagem` 1.3 e 1.5 |
-| 1 | Investigação dos nulos | atendido | `Tema05_GUIDE_Triagem` seção 2 |
-| 1 | Univariada, bivariada, multivariada, outliers e correlação | atendido | `01-analise-exploratoria-ajustado`, `eda/` |
-| 2 | Comparar ao menos quatro algoritmos | atendido | `Tema05_GUIDE_Triagem` 4.3 (5 modelos) |
-| 2 | Validação sem vazamento entre incidentes | atendido | `GroupKFold` por `grupo`; 0 incidentes em comum no teste |
-| 2 | Superar a referência | atendido | F1 macro 0,796 contra 0,199 |
-| 2 | Avaliar uma única vez no teste | atendido | `Tema05_GUIDE_Triagem` 4.4 |
-| 3 | Medir o recall de `TruePositive` | atendido | 0,831 no teste |
-| 3 | Matriz de confusão em contagem e proporção | atendido | `Tema05_GUIDE_Triagem` 4.4 |
-| 3 | Conclusão sobre o erro TP → FP | parcial | Matriz gerada; campo **Conclusão:** vazio |
-| 4 | FP-Growth, K-Prototypes e validação a posteriori | não atendido | Seção 5 só planejada |
+| 1 | Descrever as 45 colunas | atendido | Notebook 00, `dicionario.csv` |
+| 1 | Distribuição do alvo e consistência do rótulo | atendido | Notebooks 00 a 02 |
+| 1 | Investigação dos nulos | atendido | Notebooks 00 a 02 |
+| 1 | Univariada, bivariada, multivariada, outliers e correlação | atendido | Notebook 01, `eda/` |
+| 2 | Comparar ao menos quatro algoritmos | atendido | Notebook 04-1 (cinco, mais a referência) |
+| 2 | Validação sem vazamento entre incidentes | atendido | Blocos de tempo; um incidente por linha |
+| 2 | Superar a referência | atendido | F1 macro 0,692 contra 0,219 |
+| 2 | Teste fora da escolha do modelo e do corte | atendido | Notebooks 04-1 e 05 |
+| 3 | Medir o recall de `TruePositive` | atendido | 0,729; 0,919 com a política |
+| 3 | Matriz de confusão em contagem e proporção | atendido | Notebook 04-1 |
+| 3 | Conclusão sobre o erro TP → FP | atendido | 5.235 ataques (8,4%) |
+| 4 | Regras de associação, agrupamento e validação a posteriori (3 critérios) | não atendido | Só planejados |
 
-**Leitura consolidada:** 10 dos 14 critérios foram atendidos, 1 está parcial e 3 não foram
-atendidos. O núcleo do trabalho, a classificação supervisionada com proteção aos ataques
-reais, está entregue e avaliado no teste. A parte não supervisionada ficou como próxima etapa.
+**Leitura consolidada:** 11 dos 14 critérios foram atendidos. Os 3 restantes são a parte não
+supervisionada (ver [Implementação](implementacao.md)).
 
-### Critérios não atendidos
+## Por que o resultado é menor que o da abordagem por alerta
 
-| Critério | Causa | Natureza |
-|:---|:---|:---|
-| Conclusão sobre o erro TP → FP | Os campos **Conclusão:** do notebook não foram preenchidos | Pendência de redação |
-| Parte não supervisionada | A seção 5 só descreve o plano | Mudança de escopo / prazo |
+A [abordagem por alerta](abordagem-por-alerta.md) chegou a F1 macro de 0,796. **Os números não são
+comparáveis**, por dois motivos:
+
+- **A unidade é outra:** lá se classifica o alerta; aqui, o incidente, que é o que o analista tria.
+- **Há alertas repetidos:** cerca de 40% dos alertas do teste (257.060 de 637.320) também estão no
+  treino, quase sempre com o mesmo rótulo. Aquele modelo os vê dos dois lados; este não.
 
 ## Revisão do processo
 
 - **O que funcionou:**
-    - Verificar nos dados em que nível o rótulo é consistente, em vez de confiar na
-      documentação.
-    - Validação agrupada por incidente.
-    - Teste guardado até o fim.
-    - Pipelines com o pré-processamento dentro do fold.
-    - Coluna de ruído no V de Cramér para mostrar o efeito da cardinalidade.
-- **O que atrasou:** a base tem 3,4 GB em memória. A leitura leva até 8 minutos e a limpeza
-  exige memória para duas cópias.
-- **O que foi esquecido ou ficou pela metade:**
-    - A validação usou 30% dos incidentes, e não a base inteira.
-    - A validação não separa organizações.
-    - O modelo final não foi salvo.
-    - Os notebooks `02` a `06` do template ficaram no workspace sem adaptação.
+    - Verificar nos dados qual é a chave do incidente.
+    - Retirar do treino os incidentes com alertas do teste.
+    - Validar pelo tempo e escrever a regra de desempate antes de ver o vencedor.
+    - Escolher o corte da política fora da amostra.
+- **O que pode melhorar:**
+    - Quase toda a base está em duas semanas de junho de 2024; um período maior mostraria como o
+      modelo envelhece.
+    - Testar atributos de histórico por organização, calculados só com o passado.
+    - Testar o modelo sem `nivel_suspeita` e `veredito_*`, que podem só chegar depois da triagem.
 
 ## Próximas etapas
 
-!!! info "Decisão"
-    - [ ] **Implantar**: seguir para [Implementação](implementacao.md)
-    - [x] **Iterar**: fechar as pendências abaixo antes de considerar a implantação
-    - [ ] **Encerrar**
+!!! info "Decisão do notebook 05"
+    **Implantar** como fila de priorização: as metas foram atendidas. No trabalho, a implantação é
+    uma **simulação** (ver [Implementação](implementacao.md)).
 
 | Ação | Responsável | Prazo |
 |:---|:---|:---|
-| Preencher os campos **Conclusão:** do `Tema05_GUIDE_Triagem` | Equipe | <span style="color:red">**data**</span> |
-| Rodar a comparação com `FRACAO_INCIDENTES = 1.0` | Equipe | <span style="color:red">**data**</span> |
-| Avaliar a validação agrupada por `OrgId` | Equipe | <span style="color:red">**data**</span> |
-| Implementar a seção 5 (FP-Growth e K-Prototypes) | Equipe | <span style="color:red">**data**</span> |
-| Remover ou adaptar os notebooks `02` a `06` do template | Equipe | <span style="color:red">**data**</span> |
+| Validar as metas com o SOC (no trabalho, com o professor) | Equipe | <span style="color:red">**data**</span> |
+| Melhorar `LateralMovement`, `Exfiltration` e `Discovery` | Equipe | <span style="color:red">**data**</span> |
+| Testar atributos por organização | Equipe | <span style="color:red">**data**</span> |
+| Fazer a parte não supervisionada | Equipe | <span style="color:red">**data**</span> |

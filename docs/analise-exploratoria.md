@@ -1,6 +1,6 @@
 # Análise exploratória
 
-Esta página resume o desenho da análise exploratória feita no Databricks: quais notebooks
+Esta página resume o desenho da análise exploratória: quais notebooks
 existem, o que cada etapa responde e o que se concluiu. A EDA completa está no
 `01-analise-exploratoria-ajustado`, que aplica o roteiro do template da disciplina à base GUIDE. O
 `Tema05_GUIDE_Triagem` faz uma exploração focada na modelagem (seções 1 e 2).
@@ -10,29 +10,30 @@ existem, o que cada etapa responde e o que se concluiu. A EDA completa está no
 | Notebook | Objetivo | Recorte | Saída principal |
 |:---|:-:|:---|:---|
 | `00-dicionario-dados-ajustado` | 1 | Treino completo, por coluna | `dicionario.csv`, `escala.csv` |
-| `01-analise-exploratoria-ajustado` | 1 | Treino completo, por evidência | Mais de 200 figuras em `eda/figuras` e as tabelas em `eda/tabelas` |
+| `01-analise-exploratoria-ajustado` | 1 | Treino completo, por evidência | 608 figuras em `eda/figuras` e 620 tabelas em `eda/tabelas` |
 | `Tema05_GUIDE_Triagem` (seções 1 e 2) | 1 e 2 | Treino completo | Distribuição do alvo, consistência do rótulo, investigação dos nulos e placeholders |
 
 A coluna **Objetivo** referencia a numeração dos [critérios de sucesso](criterios-sucesso.md).
 
 ## Variáveis derivadas
 
-A base não traz nenhuma variável numérica de verdade: tudo é nominal, o alvo é ordinal e há o
-instante. Para que a análise cubra todos os tipos, o `01-analise-exploratoria-ajustado` deriva, por
+A base não traz nenhuma variável numérica de verdade: há nominais, duas ordinais (`IncidentGrade` e
+`SuspicionLevel`) e o instante. Para que a análise cubra todos os tipos, o `01-analise-exploratoria-ajustado` deriva, por
 evidência:
 
 | Variável | Tipo | O que mede |
 |:---|:---|:---|
 | `evidencias_por_alerta` | Discreta | Evidências do mesmo `AlertId` |
 | `tipos_evidencia_por_alerta` | Discreta | Tipos de entidade distintos no alerta |
-| `alertas_por_incidente` | Discreta | Alertas distintos no mesmo `IncidentId` |
+| `alertas_por_incidente` | Discreta | Alertas distintos no mesmo incidente (`OrgId` + `IncidentId`) |
 | `intervalo_s` | Contínua | Segundos desde a evidência anterior do mesmo incidente |
+| `duracao_incidente_s` | Contínua | Segundos entre a primeira e a última evidência do incidente |
 | `entropia_por_alerta` | Contínua | Diversidade dos tipos de evidência no alerta (bits) |
 | `hora_dia` | Temporal | Hora do dia (UTC) |
 | `dia_semana` | Temporal | Dia da semana (0 = segunda-feira) |
 
-A flag `ataque` marca as evidências `TruePositive`. Com as derivadas, a base analisada tem 43
-nominais, 3 temporais, 3 discretas, 2 contínuas e 1 ordinal.
+A flag `ataque` marca as evidências `TruePositive`. Com as derivadas, a base analisada tem 42
+nominais, 3 temporais, 3 discretas, 3 contínuas e 2 ordinais.
 
 ## Desenho da EDA
 
@@ -49,7 +50,8 @@ nominais, 3 temporais, 3 discretas, 2 contínuas e 1 ordinal.
 | Valores ausentes | Preenchidos por coluna e por `EntityType` | A ausência é aleatória ou estrutural? |
 | Outliers | Limites pelo IQR (1,5 × intervalo interquartil) e linhas idênticas | Há valores atípicos ou duplicados? |
 | Correlação | Spearman entre numéricas e ordinais | Que variáveis são redundantes? |
-| Seleção de características | Papel de cada coluna: entrada, derivar, divisão, alvo, avaliar ou excluir | O que entra no modelo? |
+| Análises da equipe | Período crítico, títulos, técnicas MITRE, sistema operacional, antispam, origem, contas e IPs | Onde e quando os ataques se concentram? |
+| Seleção de características | Papel de cada coluna: chave, entrada, derivar, alvo ou excluir | O que entra no modelo? |
 
 ![](imagens/eda-steps.png)
 
@@ -63,7 +65,7 @@ nominais, 3 temporais, 3 discretas, 2 contínuas e 1 ordinal.
   pesa mil vezes. A comparação com a Poisson é feita por alerta.
 - **Análise de correspondência só com baixa cardinalidade.** IDs com milhares de categorias
   ficam de fora; só vira figura o par cujas duas dimensões explicam pelo menos 80% da inércia.
-- **Nominais como `category` no pandas.** Reduz a memória para 1.753 MB e acelera os
+- **Nominais como `category` no pandas.** Reduz a memória para 1.775 MB e acelera os
   agrupamentos.
 - **Figura e tabela gravadas juntas.** A função `salvar` grava cada PNG em `eda/figuras` e a
   tabela que o originou em `eda/tabelas`, no padrão brasileiro (separador `;`, vírgula
@@ -71,36 +73,35 @@ nominais, 3 temporais, 3 discretas, 2 contínuas e 1 ordinal.
 
 ## Insights
 
-Os dez insights gerados no fim do `01-analise-exploratoria-ajustado` (gravados em
-`eda/tabelas/insights.csv`, conforme a última execução, em 11/12/2026):
+Os treze insights gerados no fim do `01-analise-exploratoria-ajustado` (`eda/tabelas/insights.csv`):
 
-1. **Três classes desbalanceadas:** `TruePositive` 35,1%, `BenignPositive` 43,4% e
-   `FalsePositive` 21,5% das evidências rotuladas (0,5% sem rótulo). A acurácia não serve, e o
-   projeto usa F1 macro protegendo sobretudo os `TruePositive`.
-2. **O rótulo é consistente no alerta, não no incidente:** 99,85% dos alertas têm um único
-   `IncidentGrade`, enquanto 20,8% dos incidentes misturam rótulos diferentes. A unidade de
-   análise é o alerta, e a validação agrupa por incidente (ou `OrgId`), sem embaralhar
-   evidências.
-3. **Superdispersão de evidências por alerta:** a razão variância/média é 98 (média 7,52,
-   variância 734,9). 2,4% dos alertas têm uma única evidência, contra 0,4% previstos por uma
-   Poisson.
-4. **Ausência estrutural:** `MitreTechniques` tem 57,5% de ausentes e `ActionGrouped` e
-   `ActionGranular` têm 99,4%. A ação só existe para incidentes contidos e a técnica só quando
-   mapeada. A ausência deve ser codificada, não imputada.
-5. **O tipo da entidade explica a ausência:** colunas de registro, e-mail e arquivo só se
-   aplicam ao `EntityType` correspondente. 99,2% das evidências não têm `ThreatFamily` porque
-   não envolvem malware.
-6. **Rajadas:** 22.559 linhas são idênticas a outra (0,24% da base) e 86,8% dos intervalos
-   entre evidências do mesmo incidente são zero. Agregar por alerta preserva o volume sem
-   repetir linhas.
-7. **Organizações concentradas:** as 3 maiores somam 13,6% das evidências (8,9% só na maior).
-   Separar treino e validação por `OrgId` evita vazar o perfil de um locatário.
-8. **Correlação:** o par mais correlacionado é `tipos_evidencia_por_alerta` ×
-   `entropia_por_alerta` (Spearman 0,89). Se forem redundantes, basta manter uma das duas.
-9. **Análise de correspondência:** 27 dos 30 pares de baixa cardinalidade passam de 80% de
-   inércia em duas dimensões. Fora os triviais, o mais forte é `OSFamily` × `LastVerdict`.
-10. **`EntityType` × `IncidentGrade`:** os 33 tipos de entidade se dividem entre as 3
-    gravidades, e o grupo mais populoso reúne 17 tipos.
+1. A proporção das classes depende da unidade. Por incidente, que é o que o modelo classifica: `BenignPositive` 49,0%, `FalsePositive` 30,4% e `TruePositive` 20,6%. Por evidência, `TruePositive` parecia 35,1%. Acurácia não serve; usar F1 macro e recall de TruePositive.
+2. O rótulo é do incidente: 0 dos 730.778 incidentes têm rótulos conflitantes quando a chave é `OrgId` + `IncidentId`. A unidade de análise e do modelo é o incidente; já entre os alertas, 1.897 aparecem com mais de um rótulo, porque um alerta pode estar em vários incidentes.
+3. Superdispersão de evidências por alerta (variância/média = 98): 2
+4. A ausência é estrutural: `MitreTechniques` 57
+5. Parte da ausência vem disfarçada: 24 colunas usam um código reservado no lugar do nulo. Tratado o código
+6. 22.559 linhas idênticas a outra (0
+7. As organizações são concentradas: as 3 maiores somam 13
+8. O par de variáveis mais correlacionado (Spearman) é `alertas_por_incidente` x `duracao_incidente_s` (0,97): as derivadas de contagem caminham juntas; manter só uma delas se ficarem redundantes.
+9. Na análise de correspondência
+10. Na CA de `EntityType` x `IncidentGrade`, os 33 tipos de entidade se dividem entre 3 gravidades; o grupo mais populoso reúne 17 tipos.
+11. Período crítico: 98
+12. A técnica MITRE mais presente nos incidentes críticos é `T1078` (Valid Accounts)
+13. O IP com mais disparos (código 0) soma 12.489 evidências em 94 organizações; 60,2% dos seus incidentes rotulados são críticos.
+
+### Onde os ataques se concentram
+
+As contagens são de **incidentes**; "crítico" é o incidente `TruePositive`. Países, contas e IPs são
+códigos anônimos.
+
+- **Período:** 98,3% dos incidentes começam em junho de 2024. O dia 05/06 tem o maior número de
+  críticos (14.106).
+- **E-mail:** 29,1% dos incidentes com mensagens recebidas (`Inbound`) são críticos, contra 22,0% dos
+  que têm mensagens internas (`Intraorg`).
+- **Contas:** as dez contas com mais incidentes críticos aparecem, cada uma, em uma só organização, e
+  quase todos os seus incidentes são críticos.
+- **IPs:** 36.088 dos 285.956 IPs aparecem em mais de uma organização. Volume não é ataque: os IPs de
+  código 8 e 9 estão entre os dez com mais disparos e não têm nenhum incidente crítico.
 
 ## Seleção de características
 
@@ -109,11 +110,13 @@ O `01-analise-exploratoria-ajustado` termina com o papel de cada coluna (`eda/ta
 | Papel | Colunas |
 |:---|:---|
 | **alvo** | `IncidentGrade` |
-| **excluir** | `Id`, `DeviceName` (redundante com `DeviceId`), `ApplicationName` (redundante com `ApplicationId`) |
-| **avaliar** | `ActionGrouped`, `ActionGranular` (risco de vazamento), `AccountObjectId` (redundante) |
-| **divisão** | `OrgId`, para a validação cruzada por grupo |
-| **derivar** | `IncidentId`, `AlertId`, `Timestamp`, que geram contagens, intervalos, hora e dia |
-| **entrada** | as demais colunas e as sete derivadas |
+| **chave** | `Id`, `OrgId`, `IncidentId` |
+| **entrada** | `DetectorId`, `AlertTitle`, `Category`, `OSFamily`, `SuspicionLevel`, `alertas_por_incidente`, `duracao_incidente_s`, `hora_dia` |
+| **derivar** | `AlertId`, `Timestamp`, `MitreTechniques`, `EntityType`, `EvidenceRole`, `DeviceId`, `Sha256`, `IpAddress`, `Url`, `AccountUpn`, `NetworkMessageId`, `ThreatFamily`, `AntispamDirection`, `LastVerdict`, `CountryCode`, `evidencias_por_alerta`, `tipos_evidencia_por_alerta`, `intervalo_s`, `entropia_por_alerta` |
+| **excluir** | `ActionGrouped`, `ActionGranular`, `AccountSid`, `AccountObjectId`, `AccountName`, `DeviceName`, `EmailClusterId`, `RegistryKey`, `RegistryValueName`, `RegistryValueData`, `ApplicationId`, `ApplicationName`, `OAuthApplicationId`, `FileName`, `FolderPath`, `ResourceIdName`, `ResourceType`, `Roles`, `OSVersion`, `State`, `City`, `dia_semana` |
+
+As colunas "derivar" viram contagens, presenças ou intervalos por incidente no notebook 03. A
+justificativa de cada coluna está no CSV.
 
 ## Reprodução
 

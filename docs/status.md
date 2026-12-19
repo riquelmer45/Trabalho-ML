@@ -1,38 +1,39 @@
 # Status do projeto
 
+Situação em 19/12/2026.
+
 ???+ abstract "Fase 1: Preparação do ambiente"
-    - [x] Configurar o workspace do Databricks (pasta `ML Trabalho`)
-    - [x] Criar o catálogo `mltrabalho` e o volume `raw.databaseraw`
-    - [x] Carregar `GUIDE_Train.csv` e `GUIDE_Test.csv` no volume
+    - [x] Configurar o workspace do Databricks, o catálogo e o volume de dados
+    - [x] Preparar os notebooks para rodar no computador local e no Databricks
 
 ???+ abstract "Fase 2: Entendimento de negócio"
-    - [x] Definir o objetivo: classificar alertas protegendo os `TruePositive`
-    - [x] Definir as métricas (F1 macro e recall de `TruePositive`)
+    - [x] Definir o objetivo: classificar incidentes protegendo os `TruePositive`
+    - [x] Definir as métricas e propor metas numéricas
+    - [ ] Validar as metas com o SOC (no trabalho, com o professor)
 
 ???+ abstract "Fase 3: Entendimento dos dados"
     - [x] Gerar o dicionário de dados (`00-dicionario-dados-ajustado`)
-    - [x] Verificar a hierarquia e a consistência do rótulo
-    - [x] Investigar nulos e placeholders
-    - [x] Realizar a análise exploratória completa (`01-analise-exploratoria-ajustado`)
-    - [ ] Preencher os campos **Conclusão:** do `Tema05_GUIDE_Triagem`
+    - [x] Confirmar a chave do incidente e a consistência do rótulo
+    - [x] Investigar nulos e códigos reservados
+    - [x] Realizar a análise exploratória (`01-analise-exploratoria-ajustado`)
 
 ???+ abstract "Fase 4: Preparação dos dados"
-    - [x] Definir as regras de limpeza
-    - [x] Agregar evidências por alerta
-    - [x] Aplicar a mesma preparação no teste e conferir a separação dos incidentes
-    - [ ] Adaptar o `2-ajustes-dados-ajustado` à base GUIDE (em andamento)
+    - [x] Tratar treino e teste com as mesmas regras (`02_ajustes_dados_Ajustado`)
+    - [x] Retirar do treino os incidentes com alertas do teste
+    - [x] Montar uma linha por incidente (`03_preparacao_Ajustado`)
 
 ???+ abstract "Fase 5: Modelagem"
-    - [x] Desenhar o experimento (`GroupKFold` por incidente)
-    - [x] Treinar e comparar cinco modelos
-    - [ ] Repetir a comparação com 100% dos incidentes (hoje 30%)
+    - [x] Testar a classificação por alerta (`Tema05_GUIDE_Triagem`)
+    - [x] Comparar cinco modelos com validação pelo tempo (`04-1-modelagem-classificacao`)
+    - [ ] Parte não supervisionada (FP-Growth e K-Prototypes)
 
 ???+ abstract "Fase 6: Avaliação"
-    - [x] Avaliar o melhor modelo no teste oficial
-    - [x] Produzir a matriz de confusão e a importância das variáveis
-    - [ ] Escrever a conclusão sobre o erro TP → FP
+    - [x] Avaliar o melhor modelo no teste oficial, com intervalos de confiança (`05-avaliacao`)
+    - [x] Definir a política de alarme
+    - [x] Escrever a conclusão sobre o erro TP → FP
 
 ???+ abstract "Fase 7: Implementação"
-    - [ ] Parte não supervisionada (FP-Growth e K-Prototypes)
-    - [ ] Salvar o modelo e as previsões
+    - [x] Salvar o modelo e a política de alarme
+    - [x] Simular o serviço, a fila do analista e o monitoramento (`06-implantacao`)
+    - [ ] Registrar no MLflow e agendar no Databricks
     - [x] Produzir esta documentação

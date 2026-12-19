@@ -1,20 +1,80 @@
 # Implementação
 
-Um resultado só é útil quando quem decide consegue acessá-lo. Nesta fase do trabalho, **nada
-foi implantado**: o modelo existe apenas na memória do notebook `Tema05_GUIDE_Triagem`, e o
-notebook `06-implantacao` do template não foi adaptado. Esta página registra o que existe hoje
-e o que foi planejado.
+Um resultado só é útil quando quem decide consegue acessá-lo. O notebook `06-implantacao`
+transforma o modelo em um **serviço** que recebe evidências brutas e devolve a fila do analista.
+
+!!! note "É uma simulação"
+    O serviço foi executado dentro do notebook, com incidentes do teste entregues em lotes. Não há
+    um job agendado nem integração com um SOC real.
 
 ## Situação atual
 
 | Item | Situação |
 |:---|:---|
-| Modelo final (Random Forest) | Treinado e avaliado no notebook; **não salvo** em disco nem registrado no MLflow |
-| Previsões | Não gravadas |
-| Agendamento (Jobs) | Não configurado |
-| Tabelas `bronze`, `silver` e `gold` | Schemas criados, sem tabelas |
+| Modelo final (LightGBM) | Salvo em `modelos/classificacao_incidentes.joblib` |
+| Política de alarme (corte 0,231) | Salva em `modelos/politica_alarme.json` |
+| Serviço `ClassificadorIncidentes` | Implementado e testado no notebook 06 |
+| Entrada e saída em CSV (`classificar_csv`) | Testada com incidentes digitados |
+| Registro no MLflow e agendamento (Jobs) | Não feitos |
 
-## Próximos passos: parte não supervisionada
+## O serviço
+
+```mermaid
+flowchart LR
+    A["evidências brutas<br/>formato GUIDE"] --> B["limpeza<br/>(notebook 02)"]
+    B --> C["agregação por incidente<br/>(notebook 03)"]
+    C --> D["pré-processador<br/>(notebook 03)"]
+    D --> E["LightGBM<br/>(notebook 04-1)"]
+    E --> F["corte de P(TruePositive)<br/>(notebook 05)"]
+    F --> G["fila do analista"]
+    F --> H["fila de baixa prioridade"]
+```
+
+Cada lote precisa levar **todas** as evidências de cada incidente. Um incidente partido entre dois
+lotes viraria dois incidentes incompletos.
+
+## Testes feitos
+
+**Produção igual ao treino.** Para 2.000 incidentes do teste, em 4 lotes, o serviço partiu do CSV
+bruto e chegou às mesmas 99 colunas da base do notebook 03 e à mesma P(`TruePositive`), com
+diferença zero.
+
+| Resultado nos lotes simulados | Valor |
+|:---|--:|
+| Incidentes | 2.000 |
+| Na fila do analista | 1.032 |
+| Fora da fila | 48,4% |
+| Recall de ataques | 92,5% |
+| Precisão na fila | 39,3% |
+| Ataques fora da fila | 33 |
+
+**Incidentes digitados**, de uma organização que não está na base:
+
+| Situação | Classe prevista | P(`TruePositive`) | Fila do analista |
+|:---|:---|--:|:-:|
+| Malware em máquina | `TruePositive` | 0,705 | sim |
+| Phishing com link | `BenignPositive` | 0,346 | sim |
+| Login de IP novo (rotina) | `BenignPositive` | 0,230 | não |
+
+No phishing a classe prevista erra, mas a política mantém o incidente na fila. A rotina ficou
+praticamente em cima do corte (0,231).
+
+## Monitoramento
+
+| O que monitorar | Resultado na simulação | Sinal de alerta proposto |
+|:---|:---|:---|
+| Serviço | Tempo de 0,20 a 0,40 s por lote de 500; nenhuma categoria desconhecida e até 6 detectores nunca vistos por lote | Categorias ou detectores novos em volume |
+| Dados (PSI, índice de estabilidade) | Abaixo de 0,01 em todas as variáveis | PSI acima de 0,25 |
+| Resultado por dia | Recall de ataques de 0,765 a 0,967, média de **0,895** | Recall abaixo de 0,85 por dois dias seguidos |
+
+![Recall de ataques e fila reduzida por dia](imagens/resultados/monitoramento_por_dia.png)
+
+!!! warning "A meta vale no total, não em todos os dias"
+    No conjunto do teste o recall é 0,919, mas a média diária (0,895) fica um pouco abaixo da meta
+    de 0,90 e alguns dias ficam bem abaixo. O PSI baixo também é esperado: o teste cobre o mesmo
+    período do treino.
+
+## Próximo passo: parte não supervisionada
 
 Planejado na seção 5 do `Tema05_GUIDE_Triagem`. O rótulo fica fora da modelagem e volta só
 para validar.
@@ -41,25 +101,18 @@ flowchart LR
 
 ## Plano de implantação (proposta)
 
-Caso o modelo seja levado adiante, o caminho natural dentro do próprio Databricks seria:
+Os notebooks já reconhecem o Databricks e ajustam os caminhos. O caminho natural seria:
 
 | Entrega | Consumidor | Meio | Frequência |
 |:---|:---|:---|:---|
 | Modelo registrado | Equipe do projeto | MLflow (Unity Catalog) | A cada retreino |
-| Previsões por alerta | Analista de SOC | Tabela em `mltrabalho.gold` | Diária (Job agendado) |
-
-## Monitoramento e manutenção (proposta)
-
-| O que monitorar | Como | Ação se desviar |
-|:---|:---|:---|
-| F1 macro e recall de `TruePositive` | Comparar as previsões com o rótulo dado pelo analista | Retreinar |
-| Distribuição das classes previstas | Proporção de TP/BP/FP por dia | Investigar mudança de origem |
-| Novas categorias | Fração de `AlertTitle` e `DetectorId` que caem em "Outros" | Retreinar o `TopNCodificador` |
+| Fila de incidentes | Analista de SOC | Tabela em `mltrabalho.gold` | Diária (Job agendado) |
 
 ## Relatório final
 
 | Artefato | Local |
 |:---|:---|
-| Documentação (este site) | Repositório da disciplina, pasta `docs/` |
-| Notebooks | Databricks, pasta `ML Trabalho` |
+| Documentação (este site) | Repositório, pasta `docs/`, e PDF em `reports/documentacao.pdf` |
+| Notebooks 00 a 06 | Repositório, pasta `notebooks/` |
+| `Tema05_GUIDE_Triagem` | Databricks, pasta `ML Trabalho` |
 | Apresentação | <span style="color:red">**Informe o local da apresentação, se houver.**</span> |

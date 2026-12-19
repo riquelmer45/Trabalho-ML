@@ -1,8 +1,13 @@
 # Ambiente no Databricks
 
-Todo o trabalho foi executado no **Databricks (Free Edition)**, com computação
-**serverless**. Esta página lista o que existe no workspace e no catálogo, diz o que foi de
-fato usado e liga cada notebook à página da documentação que o descreve.
+A primeira versão do trabalho foi executada no **Databricks (Free Edition)**, com computação
+**serverless**. Esta página lista o que existia no workspace e no catálogo em **12/12/2026**.
+
+!!! info "O que mudou depois"
+    Os notebooks 00 a 06 foram refeitos para a base GUIDE e executados no computador local. Ficam na
+    pasta `notebooks/` do repositório e estão preparados para o Databricks: lá, gravam em
+    `/Volumes/mltrabalho/processed/databaseprocessed`, separados dos dados brutos. O resultado
+    principal do trabalho é o deles. Os notebooks listados abaixo são os do workspace.
 
 ## Workspace
 
@@ -38,7 +43,7 @@ ML Trabalho/
 
 | Notebook | Situação | O que faz | Documentado em |
 |:---|:---|:---|:---|
-| `Tema05_GUIDE_Triagem` | **Usado** | Primeira olhada na base, investigação dos nulos, limpeza, agregação por alerta, cinco modelos de classificação e avaliação no teste | [Entendimento dos dados](entendimento-dados.md), [Preparação](preparacao.md), [Modelagem](modelagem.md), [Avaliação](avaliacao.md) |
+| `Tema05_GUIDE_Triagem` | **Usado** | Primeira olhada na base, investigação dos nulos, limpeza, agregação por alerta, cinco modelos de classificação e avaliação no teste | [Abordagem por alerta](abordagem-por-alerta.md) |
 | `00-dicionario-dados-ajustado` | **Usado** | Descreve as 45 colunas (significado, tipo, cardinalidade, ausentes) e grava `dicionario.csv` e `escala.csv` | [Entendimento dos dados](entendimento-dados.md) |
 | `01-analise-exploratoria-ajustado` | **Usado** | Análise univariada, bivariada, multivariada, ausentes, outliers, correlação, seleção de características e insights | [Análise exploratória](analise-exploratoria.md) |
 | `2-ajustes-dados-ajustado` | **Em andamento** | Começo da adaptação do `02` do template: só o caminho de leitura foi trocado para `GUIDE_Train.csv`; a primeira execução falhou por tempo esgotado e o resto do código ainda é da base AIT | — |
@@ -107,7 +112,7 @@ flowchart LR
 | `00-dicionario-dados` | pandas, numpy |
 | `01-analise-exploratoria` | pandas, numpy, matplotlib, seaborn, scipy, prince, circlify (`%pip install prince circlify seaborn`) |
 
-## Como reproduzir
+## Como reproduzir a versão de 12/12/2026
 
 1. Garanta que `GUIDE_Train.csv` e `GUIDE_Test.csv` estejam no volume
    `/Volumes/mltrabalho/raw/databaseraw/`.

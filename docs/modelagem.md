@@ -1,115 +1,111 @@
 # Modelagem dos dados
 
-Esta página descreve o desenho do experimento de modelagem executado na seção 4 do
-`Tema05_GUIDE_Triagem`. Os notebooks `04-1` a `04-4` do template **não** foram usados.
+Esta página descreve o experimento do notebook `04-1-modelagem-classificacao`. O experimento
+anterior, por alerta, está em [Abordagem por alerta](abordagem-por-alerta.md).
 
 ## Problema
 
-Classificar cada **alerta** como `TruePositive`, `BenignPositive` ou `FalsePositive`,
+Classificar cada **incidente** como `TruePositive`, `BenignPositive` ou `FalsePositive`,
 protegendo principalmente os `TruePositive`. Isso corresponde aos objetivos 2 e 3 dos
 [critérios de sucesso](criterios-sucesso.md).
 
-## Unidade de análise
+## Dados
 
-Um registro por **alerta** (`alertas_train`: 1.248.789 alertas; `alertas_test`: 637.320).
+Uma linha por incidente (`OrgId` + `IncidentId`), com 176 atributos (ver
+[Preparação](preparacao.md)): **603.304 incidentes** no treino e **303.220** no teste.
 
-O rótulo é consistente em 99,84% dos alertas, mas só em 78,5% dos incidentes. Trabalhar por
-evidência faria alertas com milhares de evidências dominarem o treino, e as evidências do mesmo
-alerta, todas com o mesmo rótulo, apareceriam dos dois lados da validação.
-
-## Variáveis
-
-| Origem | Variáveis | Observação |
-|:---|:---|:---|
-| Alerta | `Category`, `DetectorId`, `AlertTitle` | As 3 categóricas |
-| Composição das evidências | `n_evidencias`, `n_tipos_entidade`, `ent_*`, `role_*`, `verdict_*` | Contagens por tipo de entidade, papel e veredito |
-| Entidades reais | `n_IpAddress`, `n_AccountName`, `n_DeviceId`, `n_Url`, `n_FileName`, `n_Sha256` | Sem os placeholders |
-| Suspeita | `susp_max`, `threat_family` | Ordinal e flag |
-| Técnicas MITRE | `n_tecnicas`, `tec_*` (30 técnicas mais frequentes) | Aprendidas só no treino |
-| Tempo e contexto | `hora`, `dia_semana`, `ordem_no_incidente`, `seg_desde_anterior`, `primeiro_alerta` | Só com alertas anteriores do incidente |
-
-Ao todo são **87 numéricas e 3 categóricas**. Os detalhes estão em [Preparação](preparacao.md).
-
-### Pré-processamento
-
-Cada algoritmo recebe os dados no formato que aceita:
-
-| Algoritmo | Numéricas | Categóricas |
-|:---|:---|:---|
-| Regressão Logística multinomial | Padronizadas (`StandardScaler`) | Top 50 + "Outros", depois one-hot |
-| Naive Bayes categórico | Discretizadas em 5 faixas por quantil | Top 50 + "Outros" como códigos inteiros |
-| Random Forest | Como estão | Top 50 + "Outros" como códigos inteiros |
-| LightGBM | Como estão | Top 50 + "Outros" como códigos inteiros |
-
-O **`TopNCodificador`** é um transformador próprio (seção 4.1). Ele mantém as 50 categorias
-mais frequentes de cada coluna e transforma as raras ou nunca vistas no código "Outros". O
-Top N é aprendido **dentro de cada fold de treino**, então não vaza informação da validação.
-
-## Técnica
-
-```mermaid
-flowchart LR
-    A["alertas<br/>87 numéricas + 3 categóricas"] --> B["ColumnTransformer<br/>escala / quantis / Top N"]
-    B --> C["classificador"]
-    C --> D["TP / BP / FP"]
-```
-
-Cinco pipelines do scikit-learn (seção 4.2):
-
-| Modelo | Configuração |
-|:---|:---|
-| Baseline | `DummyClassifier(strategy="most_frequent")`: sempre a classe mais comum |
-| Regressão Logística | `max_iter=1000`, `class_weight="balanced"` |
-| Naive Bayes categórico | `CategoricalNB`, com numéricas discretizadas |
-| Random Forest | 200 árvores, `min_samples_leaf=5`, `class_weight="balanced_subsample"` |
-| LightGBM | 400 árvores, `learning_rate=0.05`, `num_leaves=63`, `class_weight="balanced"` |
-
-As classes são ponderadas (`balanced`) em todos os modelos que aceitam pesos, para compensar
-o desbalanceamento.
-
-## Avaliação do modelo
+## Métricas
 
 | Métrica | Leitura |
 |:---|:---|
-| **F1 macro** | Maior é melhor. Média do F1 das três classes, com o mesmo peso para cada uma. É o critério de escolha. |
-| **Recall `TruePositive`** | Maior é melhor. Fração dos ataques reais que o modelo reconhece. |
-| Acurácia | Maior é melhor, mas engana: o baseline já parece razoável chutando sempre a mesma classe. |
+| **F1 macro** | Média do F1 das três classes, com o mesmo peso. É o critério de escolha. |
+| **Recall de `TruePositive`** | Fração dos ataques reais que o modelo reconhece. |
+| Acurácia balanceada | Média do recall das três classes. |
+| Acurácia | Só para comparação: engana com classes desiguais. |
 
-**Desenho do experimento (seção 4.3):**
+A referência responde sempre `BenignPositive`. No teste ela tem acurácia de 0,489 sem reconhecer
+nenhum ataque, mas F1 macro de apenas **0,219**.
 
-- **Validação cruzada agrupada:** `GroupKFold` com 3 folds, agrupando pela coluna `grupo`
-  (`OrgId` + `IncidentId`). Todos os alertas de um incidente ficam no mesmo fold.
-- **Amostra:** para comparar mais rápido, 30% dos incidentes (`FRACAO_INCIDENTES = 0.3`), o que
-  dá 368.963 alertas de 188.632 incidentes. O notebook recomenda usar 1.0 na versão final.
-- **Escolha:** o modelo com maior F1 macro médio é retreinado no treino completo e avaliado
-  **uma única vez** no teste oficial.
+## Validação pelo tempo
 
-### Resultado da validação
+A validação usa **janela crescente**: treina nos blocos anteriores e valida no seguinte.
 
-| Modelo | F1 macro (média ± desvio, 3 folds) |
-|:---|:-:|
-| **Random Forest** | **0,783 ± 0,002** |
-| LightGBM | 0,778 ± 0,009 |
-| Regressão Logística | 0,738 ± 0,008 |
-| Naive Bayes categórico | 0,719 ± 0,005 |
-| Baseline (classe majoritária) | 0,199 ± 0,004 |
+| Rodada | Treina com os blocos | Valida no bloco |
+|:-:|:-:|:-:|
+| 1 | 1 | 2 |
+| 2 | 1 e 2 | 3 |
+| 3 | 1 a 3 | 4 |
+| 4 | 1 a 4 | 5 |
 
-!!! warning "Ressalva de métrica"
-    O baseline tem F1 macro de 0,199 porque acerta só a classe majoritária e erra as outras
-    duas. A acurácia dele parece aceitável, e esse contraste justifica usar F1 macro e recall
-    de `TruePositive`. Random Forest e LightGBM ficam próximos (diferença de 0,005, dentro de
-    um desvio do LightGBM). O Random Forest venceu e é mais estável entre os folds.
+A mesma árvore de decisão foi avaliada das duas formas: a divisão aleatória dá F1 macro de 0,688,
+e a divisão pelo tempo, 0,662 ± 0,027. A aleatória promete 0,026 a mais e esconde a variação entre
+os períodos.
 
-## Interpretação do resultado
+![Divisão aleatória comparada com a divisão pelo tempo](imagens/resultados/divisao_aleatoria_x_tempo.png)
 
-A seção 4.5 plota as **20 variáveis mais importantes** do Random Forest
-(`feature_importances_`).
-<span style="color:red">**Liste aqui as variáveis do topo do gráfico "Top 20 variáveis · Random Forest".**</span>
+## Modelos testados
+
+A `GridSearchCV` testa a grade de cada modelo nas quatro rodadas. Todos, menos o Naive Bayes,
+compensam o desbalanceamento com pesos por classe.
+
+| Modelo | Melhor configuração | F1 macro (média ± desvio) | Pior bloco | Melhor bloco | Treino (s) |
+|:---|:---|:-:|:-:|:-:|--:|
+| XGBoost | `max_depth=10` | 0,680 ± 0,025 | 0,657 | 0,715 | 14,0 |
+| **LightGBM** | `num_leaves=127` | **0,680 ± 0,027** | 0,659 | 0,718 | **6,9** |
+| Random Forest | `min_samples_leaf=1` | 0,680 ± 0,031 | 0,657 | 0,722 | 18,3 |
+| Regressão Logística | `C=1.0` | 0,638 ± 0,025 | 0,621 | 0,675 | 51,2 |
+| Naive Bayes categórico | `n_bins=10`, `alpha=1.0` | 0,549 ± 0,031 | 0,527 | 0,595 | 2,0 |
+
+![Comparação dos modelos](imagens/resultados/comparacao_modelos.png)
+
+**Escolha:** XGBoost, LightGBM e Random Forest empatam (diferença menor que 0,001). A regra de
+desempate, para diferenças de até 0,005, é o menor tempo de treino. Vence o **LightGBM**.
+
+## Resultado técnico no teste
+
+O vencedor foi retreinado com o treino inteiro e aplicado aos 303.220 incidentes do teste:
+
+| Métrica | LightGBM | Referência |
+|:---|--:|--:|
+| **F1 macro** | **0,692** | 0,219 |
+| **Recall de `TruePositive`** | **0,729** | 0 |
+| Acurácia balanceada | 0,708 | 0,333 |
+| Acurácia | 0,705 | 0,489 |
+
+O F1 macro do teste fica dentro da faixa vista na validação (0,659 a 0,718). A leitura por classe
+e a matriz de confusão estão em [Avaliação dos resultados](avaliacao.md).
+
+## A pergunta binária: é ataque ou não?
+
+A probabilidade P(`TruePositive`) ordena a fila do analista. A **precisão média (AP)** dessa
+ordenação é **0,657**, contra 0,206 de uma fila ao acaso.
+
+![Curva de precisão e recall para ataques](imagens/resultados/curva_pr_ataque.png)
+
+## Interpretação
+
+A importância por permutação mede quanto o F1 macro cai quando um atributo é embaralhado
+(amostra de 30.000 incidentes do teste):
+
+| Atributo | Queda no F1 macro |
+|:---|--:|
+| `evid_CloudLogonSession` | 0,1396 |
+| `evid_CloudLogonRequest` | 0,0361 |
+| `alertas_CommandAndControl` | 0,0326 |
+| `n_contas` | 0,0252 |
+| `entropia_entidades` | 0,0244 |
+| `alertas_InitialAccess` | 0,0225 |
+
+![Importância dos atributos por permutação](imagens/resultados/importancia_permutacao.png)
+
+!!! warning "Dependência de um atributo"
+    As evidências de sessão de login na nuvem pesam quase quatro vezes mais que o segundo
+    atributo. Se essa fonte mudar, o modelo perde a sua principal pista.
 
 ## Saídas
 
-| Artefato | Onde fica |
+| Artefato (pasta de saída) | Conteúdo |
 |:---|:---|
-| Tabela `comparacao` (F1 macro, recall TP, acurácia e tempo de cada modelo) | Memória do notebook (seção 4.3) |
-| Gráfico "F1 macro na validação agrupada" | Saída da célula da seção 4.3 |
-| `modelo_final` (Random Forest treinado) | Memória do notebook; **não é salvo** em disco nem registrado no MLflow |
+| `modelos/classificacao_incidentes.joblib` | Modelo, lista de atributos e classes |
+| `modelos/metricas_classificacao.json` | Métricas de validação e de teste |
+| `modelagem/figuras/` | Figuras do notebook |
