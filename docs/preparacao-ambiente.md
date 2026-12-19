@@ -18,7 +18,7 @@ os dados, como montar o Databricks e como gerar esta documentação no computado
 | Item | Para quê | Link |
 |:---|:---|:---|
 | Conta no Databricks Free Edition | Rodar os notebooks | <https://www.databricks.com/learn/free-edition> |
-| Base Microsoft GUIDE | Dados do trabalho | <https://www.kaggle.com/datasets/Microsoft/microsoft-security-incident-predictiongit> |
+| Base Microsoft GUIDE | Dados do trabalho | <https://www.kaggle.com/datasets/Microsoft/microsoft-security-incident-prediction> |
 | Git | Baixar o repositório | <https://git-scm.com/downloads> |
 | uv | Ambiente Python da documentação | <https://docs.astral.sh/uv/getting-started/installation/> |
 | Java (só para rodar local) | O Spark dos notebooks 02 e 03 | <https://adoptium.net/> |
@@ -28,7 +28,7 @@ os dados, como montar o Databricks e como gerar esta documentação no computado
 
 ### 1. Baixar os dados
 
-Baixe a base GUIDE e descompacte. São usados dois arquivos:
+[Baixe a base GUIDE](https://www.kaggle.com/api/v1/datasets/download/Microsoft/microsoft-security-incident-prediction) (zip, 538 MB) e descompacte. São usados dois arquivos:
 
 | Arquivo | Tamanho |
 |:---|--:|
@@ -112,7 +112,14 @@ só depende dos CSV.
 
 ### Rodar os notebooks no computador local
 
-1. Coloque os CSV da base em `data/raw/`.
+1. Baixe a base direto em `data/raw/`, a partir da raiz do repositório:
+
+    ```powershell
+    curl.exe -L --fail -o data/raw/guide.zip https://www.kaggle.com/api/v1/datasets/download/Microsoft/microsoft-security-incident-prediction
+    tar.exe -xf data/raw/guide.zip -C data/raw
+    Remove-Item data/raw/guide.zip
+    ```
+
 2. Instale o Java e as bibliotecas. `pyspark`, `pyarrow`, `lightgbm` e `xgboost` ainda não estão no
    `pyproject.toml`:
 

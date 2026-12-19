@@ -22,7 +22,7 @@ Os arquivos foram enviados para um volume do Unity Catalog:
 | `GUIDE_Test.csv` | 1,01 GB | Teste oficial, usado só na avaliação final |
 | `GUIDE_Test_Queue_Rankings.csv` | 133,13 KB | Não é usado |
 
-A base está no [Kaggle](https://www.kaggle.com/datasets/Microsoft/microsoft-security-incident-predictiongit).
+A base está no [Kaggle](https://www.kaggle.com/datasets/Microsoft/microsoft-security-incident-prediction).
 <span style="color:red">**Informe a licença.**</span>
 
 No computador local, os mesmos arquivos ficam em `data/raw/`, que não vai para o repositório.
