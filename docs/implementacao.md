@@ -15,6 +15,7 @@ transforma o modelo em um **serviço** que recebe evidências brutas e devolve a
 | Política de alarme (corte 0,231) | Salva em `modelos/politica_alarme.json` |
 | Serviço `ClassificadorIncidentes` | Implementado e testado no notebook 06 |
 | Entrada e saída em CSV (`classificar_csv`) | Testada com incidentes digitados |
+| Painel dos resultados (Streamlit) | Pronto em `src/deployment/app.py` |
 | Registro no MLflow e agendamento (Jobs) | Não feitos |
 
 ## O serviço
@@ -59,6 +60,25 @@ diferença zero.
 No phishing a classe prevista erra, mas a política mantém o incidente na fila. A rotina ficou
 praticamente em cima do corte (0,231).
 
+## Painel dos resultados
+
+O painel em Streamlit (`src/deployment/app.py`) mostra as previsões dos 303.220 incidentes do teste:
+
+| Aba | O que mostra |
+|:---|:---|
+| Resumo | Números principais, matriz de confusão e metas |
+| Modelos | Comparação dos cinco algoritmos e atributos mais importantes |
+| Política de alarme | Efeito do corte sobre os ataques achados e o tamanho da fila |
+| Fila do analista | Incidentes do mais ao menos suspeito, e os ataques que escapam |
+| Dia a dia | Recall de ataques e volume por dia |
+
+Na barra lateral é possível mudar o corte e filtrar por categoria. Mudar o corte é uma **simulação**
+sobre o teste: o corte do projeto (0,231) foi escolhido no treino. O passo a passo para abrir está em
+[Preparação do ambiente](preparacao-ambiente.md).
+
+O painel lê os arquivos de `src/deployment/dados/`. Se o modelo ou a política mudarem, rode
+`src/deployment/gerar_dados.py`, que refaz as previsões e confere se batem com os notebooks.
+
 ## Monitoramento
 
 | O que monitorar | Resultado na simulação | Sinal de alerta proposto |
@@ -71,7 +91,8 @@ praticamente em cima do corte (0,231).
 
 !!! warning "A meta vale no total, não em todos os dias"
     No conjunto do teste o recall é 0,919, mas a média diária (0,895) fica um pouco abaixo da meta
-    de 0,90 e alguns dias ficam bem abaixo. O PSI baixo também é esperado: o teste cobre o mesmo
+    de 0,90 e alguns dias ficam bem abaixo. Os 11 dias abaixo da meta, entre os 29 avaliados, são
+    todos de maio de 2024 e têm poucos incidentes (de 320 a 532 cada). O PSI baixo também é esperado: o teste cobre o mesmo
     período do treino.
 
 ## Próximo passo: parte não supervisionada

@@ -35,5 +35,6 @@ Situação em 19/12/2026.
 ???+ abstract "Fase 7: Implementação"
     - [x] Salvar o modelo e a política de alarme
     - [x] Simular o serviço, a fila do analista e o monitoramento (`06-implantacao`)
+    - [x] Montar o painel dos resultados em Streamlit
     - [ ] Registrar no MLflow e agendar no Databricks
     - [x] Produzir esta documentação

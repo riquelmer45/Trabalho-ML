@@ -184,6 +184,28 @@ O site fica em `site/`, e a versão para impressão (com capa e sumário) em
 Outra forma: abra `site/print_page/index.html` no navegador e use **Ctrl+P** → *Salvar como
 PDF*.
 
+## Parte 3: Painel dos resultados
+
+Não precisa da base nem dos notebooks: os dados do painel estão em `src/deployment/dados/`. Na raiz
+do repositório, no PowerShell:
+
+```powershell
+py -3.12 -m venv .venv
+.venv\Scripts\python -m pip install streamlit
+.venv\Scripts\python -m streamlit run src/deployment/app.py
+```
+
+O painel abre em <http://localhost:8501>, e `Ctrl+C` encerra. Nas próximas vezes, basta o último
+comando. Com o uv, use `uv run invoke app`.
+
+Para **refazer os dados** depois de treinar outro modelo, é preciso ter as saídas dos notebooks 03 a
+05 em `data/processed/` e o mesmo scikit-learn usado no treino:
+
+```powershell
+.venv\Scripts\python -m pip install scikit-learn==1.7.2 lightgbm pyarrow
+.venv\Scripts\python src/deployment/gerar_dados.py
+```
+
 ## Estrutura do repositório usada
 
 ```
@@ -192,11 +214,12 @@ Trabalho-ML/
 ├── data/            dados brutos e processados (não vão para o repositório)
 ├── docs/            páginas desta documentação (Markdown)
 │   └── imagens/     figuras usadas nas páginas
+├── src/deployment/  painel Streamlit e os dados dele
+├── tests/           testes do painel
 ├── mkdocs.yml       configuração do site (título, menu, tema)
 ├── pyproject.toml   dependências (grupo "docs" para a documentação)
 ├── uv.lock          versões exatas instaladas pelo uv
 └── reports/         PDF gerado
 ```
 
-As pastas `src/`, `tests/`, `models/` e o arquivo `tasks.py` vêm do modelo da disciplina e não são
-usados neste trabalho.
+A pasta `models/` vem do modelo da disciplina e não é usada neste trabalho.

@@ -1,0 +1,16 @@
+atributo,queda_f1
+evid_CloudLogonSession,0.13957798287181264
+evid_CloudLogonRequest,0.036112099394272436
+alertas_CommandAndControl,0.032599677999719225
+n_contas,0.025168722341039656
+entropia_entidades,0.02440693493890241
+alertas_InitialAccess,0.02245599731855874
+evid_Mailbox,0.01377811693371822
+categoria_primeiro_alerta_Exfiltration,0.013276165830945411
+evid_CloudApplication,0.01109185065254914
+detector_primeiro_alerta_82,0.008769009944516015
+detector_primeiro_alerta_33,0.007948130644997109
+titulo_primeiro_alerta_32,0.007456573643460307
+n_arquivos,0.007298036366664522
+n_evidencias,0.006806557348730036
+detector_primeiro_alerta_infrequent_sklearn,0.006362476657748102

@@ -1,0 +1,53 @@
+{
+  "modelo": "LightGBM",
+  "corte_p_truepositive": 0.231,
+  "meta_recall_ataque": 0.9,
+  "escolhido_em": "previsões fora da amostra dos blocos 2 a 5 do treino (janela crescente)",
+  "treino_fora_da_amostra": {
+    "recall (ataque)": 0.9000291838256753,
+    "precisão (ataque)": 0.34068146111547526,
+    "fila do analista": 0.49954626836386823,
+    "fila reduzida": 0.5004537316361317,
+    "não ataques fora da fila": 0.5938390811550589
+  },
+  "teste": {
+    "recall (ataque)": 0.9192356891589383,
+    "precisão (ataque)": 0.3633852494247933,
+    "fila do analista": 0.5217465866367654,
+    "fila reduzida": 0.47825341336323457,
+    "não ataques fora da fila": 0.5815398038889812
+  },
+  "criterios": {
+    "1": {
+      "criterio": "F1 macro no teste",
+      "meta": "≥ 0,60",
+      "resultado": "0,692 (IC 95%: 0,648 a 0,722)",
+      "atendido": true
+    },
+    "2": {
+      "criterio": "recall de cada classe",
+      "meta": "≥ 0,50",
+      "resultado": "FalsePositive: 0,698, BenignPositive: 0,699, TruePositive: 0,729",
+      "atendido": true
+    },
+    "3": {
+      "criterio": "recall de TruePositive com a política",
+      "meta": "≥ 0,90",
+      "resultado": "0,919",
+      "atendido": true
+    },
+    "4": {
+      "criterio": "fila reduzida com a política",
+      "meta": "≥ 30%",
+      "resultado": "47,8%",
+      "atendido": true
+    },
+    "5": {
+      "criterio": "estabilidade (teste dentro da validação ± 2 desvios)",
+      "meta": "0,625 a 0,735",
+      "resultado": "0,692",
+      "atendido": true
+    }
+  },
+  "decisao": "implantar"
+}
