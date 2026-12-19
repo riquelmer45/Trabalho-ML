@@ -146,7 +146,7 @@ O passo a passo completo, com a geração do PDF, está em
 
 ## Desenvolvedores
 
-- [Riquelmer Modesto](https://github.com/riquelmer45) - Orquestração do time, analise e resisão.
+- [Riquelmer Modesto](https://github.com/riquelmer45) - Orquestração do time, analise e revisão.
 - William Silva    - Tratamento e preparação dos dados
 - Carlos Eduardo    - Analise e desempenho dos modelos
 - David Wanderley    - Documentação
